@@ -4,11 +4,11 @@
 
 | 命令 | 功能 | 默认行为 | 参数 |
 |------|------|---------|------|
-| `/daily-report:dr_init` | 交互式初始化 | 配置工作区、扫描注册仓库、展示用户信息 | — |
-| `/daily-report:dr_daily` | 生成日报 | 标准详细度 + diff 分析 | `--level=`、`--date=` |
-| `/daily-report:dr_weekly` | 生成周报 | 粗略详细度 + 日报汇总 | `--level=`、`--diff` |
-| `/daily-report:dr_monthly` | 生成月报 | 粗略详细度 + 周报日报汇总 | `--level=`、`--diff` |
+| `/daily-report:dr_weekly` | **核心。** 从 Git diff 由 AI 写周报 | 始终 `--diff` 分析 + AI 正文 | `--week=`、`--date=`、`--level=`、`--reporter=` |
+| `/daily-report:dr_init` | 交互式初始化 | 配置工作区、扫描注册仓库 | — |
 | `/daily-report:dr_status` | 查看状态 | 展示配置和仓库信息 | — |
+| `/daily-report:dr_daily` | 可选日报 | 与周报无关，不作为周报输入 | `--level=`、`--date=` |
+| `/daily-report:dr_monthly` | 可选月报 | 只汇总已有周报 | `--level=` |
 
 ---
 
@@ -54,7 +54,7 @@
 
 ## /daily-report:dr_daily
 
-生成指定日期的日报。
+可选的独立日报。不作为周报输入。
 
 ### 参数
 
@@ -102,26 +102,32 @@
 
 ## /daily-report:dr_weekly
 
-生成本周的周报。
+从 Git diff 生成周报。这是唯一主路径：始终跑 `dr_analyze.py --diff`，由 AI 写正文。禁止用日报汇总替代。
 
 ### 参数
 
 | 参数 | 格式 | 默认值 | 说明 |
 |------|------|--------|------|
+| `--week` | YYYY-Www | 当前 ISO 周 | 指定周 |
+| `--date` | YYYY-MM-DD | — | 指定该日期所在 ISO 周 |
 | `--level` | brief/standard/detailed | brief | 详细度等级 |
-| `--diff` | flag | 不启用 | 启用 diff 分析补全 |
+| `--reporter` | 字符串 | config / 作者名 | 周报标题中的汇报人 |
+
+没有 `--diff` 开关。周报分析始终带 `--diff`。
 
 ### 执行流程
 
 1. **加载配置**
-2. **计算本周范围**：ISO 周一 ~ 周日
-3. **查找已有日报**：Glob 扫描 `daily/` 目录中该周日期的文件
-4. **生成报告**：
-   - **有日报 + 无 `--diff`**（默认路径）：读取日报内容汇总生成，**不调用 Python 脚本**，token 消耗最低
-   - **有日报 + `--diff`**：读取日报 + 调用 `dr_analyze.py --diff` 获取一周 diff 数据补全
-   - **无日报**：调用 `dr_analyze.py` 获取全量数据
-5. **按模板渲染并写入文件**：调用 `dr_render.py --type weekly`，使用 `templates/weekly.md` 写入 `<vault>/DailyReport/weekly/<YYYY>-W<WW>.md`
-6. **如需 HTML**：从 `templates/weekly.html` 复制锁定样式，只替换正文占位符，写入同目录 `<YYYY>-W<WW>.html`。禁止改写 `<style>`。
+2. **计算周范围**：ISO 周一 ~ 周日（可用 `--week` / `--date`）
+3. **始终调用分析脚本**：
+   ```bash
+   python3 "$SKILL_DIR/scripts/dr_analyze.py" \
+     --config ~/.config/dailyreport/config.json \
+     --from <monday> --to <sunday+1> --diff
+   ```
+4. **AI 根据 diff 写正文**（事实提取 → 合并为任务主题）。不要把 `dr_render.py` 从 commit 推测出的占位正文当作成品。
+5. **写入** `<vault>/DailyReport/weekly/<YYYY>-W<WW>.md`，frontmatter `source: diff-analysis`
+6. **如需 HTML**：从 `templates/weekly.html` 复制锁定样式，只替换正文占位符。禁止改写 `<style>`。
 
 ### 周报内容质量要求
 
@@ -148,40 +154,27 @@
 
 ### 数据来源标注
 
-生成的周报 frontmatter 中 `source` 字段标注数据来源：
-- `daily-summary`：基于日报汇总
-- `daily-summary+diff`：日报汇总 + diff 分析补全
-- `diff-analysis`：直接 Git 分析
+周报 frontmatter 的 `source` 固定为 `diff-analysis`。
 
 ---
 
 ## /daily-report:dr_monthly
 
-生成本月的月报。
+可选。只汇总本月已有周报。不要用日报或全月 Git 分析代替缺失的周报；缺周先跑 `/daily-report:dr_weekly`。
 
 ### 参数
 
 | 参数 | 格式 | 默认值 | 说明 |
 |------|------|--------|------|
 | `--level` | brief/standard/detailed | brief | 详细度等级 |
-| `--diff` | flag | 不启用 | 启用 diff 统计分析 |
 
 ### 执行流程
 
 1. **加载配置**
-2. **计算本月范围**：月首 ~ 月末
-3. **查找已有报告**：优先查找周报，其次日报
-4. **生成报告**：
-   - **有周报**（默认）：基于周报汇总。跨周部分补充日报
-   - **无周报有日报**：基于日报汇总
-   - **无任何报告**：调用 `dr_analyze.py` 获取全月数据
-   - **`--diff` 启用时**：月报仅获取 `--stat-only` 统计，不获取完整 diff 内容
-5. **按模板渲染并写入文件**：调用 `dr_render.py --type monthly`，使用 `templates/monthly.md` 写入 `<vault>/DailyReport/monthly/<YYYY>-<MM>.md`
-
-### 注意事项
-
-- 月报默认基于周报+日报汇总，token 消耗极低
-- `--diff` 模式仅获取统计，避免一个月的 diff 数据量过大
+2. **计算本月范围**
+3. **读取** `<vault>/DailyReport/weekly/` 中覆盖本月的周报
+4. **无周报时停止**，提示先生成周报
+5. AI 汇总周报后写入 `<vault>/DailyReport/monthly/<YYYY>-<MM>.md`，`source: weekly-summary`
 
 ---
 

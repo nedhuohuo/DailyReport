@@ -3,6 +3,8 @@ description: "Generate a daily report from Git activity across configured reposi
 allowed-tools: Bash, Read, Write, Glob
 ---
 
+Optional standalone daily. It is not an input to weekly generation.
+
 Load and use the `daily-report` skill to generate a daily report.
 
 This command should be exposed by plugin-based tools as `/daily-report:dr_daily`.

@@ -11,7 +11,7 @@
 | 周报 HTML | `templates/weekly.html` | 复制模板后只替换正文占位符 |
 | 月报 | `templates/monthly.md` | `scripts/dr_render.py --type monthly` |
 
-`dr_render.py` 负责稳定填充 YAML frontmatter、统计字段和报告骨架；周报正文必须按任务/功能主题组织，不能按仓库活动组织。
+`dr_render.py` 负责稳定填充 YAML frontmatter 和周报标题。周报正文必须由 AI 根据 Git diff 撰写并传入；脚本不得用 commit 主题冒充周报任务。
 
 ---
 
@@ -123,7 +123,7 @@ generated: YYYY-MM-DDTHH:mm:ss
 
 ### 周报正文规则
 
-周报模板用于面向人汇报工作，不展示 Git 流水账。正文固定为上述三节结构：
+周报模板用于面向人汇报工作，不展示 Git 流水账。正文由 AI 根据 `dr_analyze.py --diff` 撰写；`dr_render.py` 不根据 commit 主题生成任务。正文固定为上述三节结构：
 
 1. **本周总结**：叙述本周重点工作与推进情况（纯业务语言）。
 2. **本周任务完成情况**：按 `任务一/二/三` 组织，子项用状态表格呈现（默认 `事项 | 状态`）。
@@ -183,7 +183,7 @@ date_range:
 repos:
   - repo-name-1
   - repo-name-2
-source: daily-summary
+source: diff-analysis
 generated: YYYY-MM-DDTHH:mm:ss
 ---
 ```
@@ -246,11 +246,7 @@ generated: YYYY-MM-DDTHH:mm:ss
 
 ### source 字段说明
 
-| 值 | 含义 |
-|----|------|
-| `daily-summary` | 基于日报内容汇总生成 |
-| `daily-summary+diff` | 日报汇总 + diff 分析补全 |
-| `diff-analysis` | 直接 Git 分析（无日报可用时） |
+周报 `source` 固定为 `diff-analysis`。月报为 `weekly-summary`。不再使用 `daily-summary`。
 
 ---
 
@@ -338,7 +334,7 @@ generated: YYYY-MM-DDTHH:mm:ss
 [AI 生成的总结段落]
 
 ---
-> 由 DailyReport Skill 自动生成 | 数据来源：周报+日报汇总
+> 由 DailyReport Skill 自动生成 | 数据来源：周报汇总
 ```
 
 ---

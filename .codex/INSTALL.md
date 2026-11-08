@@ -20,7 +20,7 @@ Codex currently discovers DailyReport through native skill discovery. Install th
 ## What to expect
 
 - Codex should discover the `daily-report` skill from `~/.agents/skills`.
-- You can trigger it by saying things like `generate today's daily report` or `initialize DailyReport`.
+- You can trigger it by saying things like `根据 Git diff 生成本周周报` or `initialize DailyReport`.
 - This repository also includes plugin command manifests for plugin-based tools such as Claude Code. Codex support is currently skill-based; slash-command menu support is not guaranteed.
 
 ## Verify

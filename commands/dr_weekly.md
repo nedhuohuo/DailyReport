@@ -1,29 +1,30 @@
 ---
-description: "Generate a weekly report summarizing Git activity for the current ISO week"
+description: "Generate a weekly report from Git diffs. Always run diff analysis; AI writes the human-facing body."
 allowed-tools: Bash, Read, Write, Glob
 ---
 
-Load and use the `daily-report` skill to generate a weekly report.
+Load and use the `daily-report` skill to generate a weekly report from Git diffs.
 
 This command should be exposed by plugin-based tools as `/daily-report:dr_weekly`.
 
 This command will:
 1. Load config from `~/.config/dailyreport/config.json`.
-2. Determine the current ISO week range.
-3. Prefer existing daily reports when available.
-4. Fall back to Git analysis when summaries are missing or `--diff` is requested.
-5. Save the report to `<vault>/DailyReport/weekly/<YYYY>-W<WW>.md`.
+2. Determine the ISO week (`--week=` / `--date=` / current week).
+3. Always run `dr_analyze.py --diff`. Do not read daily reports as the weekly source.
+4. AI writes the body from diff facts.
+5. Save to `<vault>/DailyReport/weekly/<YYYY>-W<WW>.md` with `source: diff-analysis`.
 6. If HTML is requested, copy `skills/daily-report/templates/weekly.html` and replace placeholders only. Do not change the locked `<style>` block.
 
 Use canonical host App names: `zhb-AppShell` is `挚护办`; `zhy-AppShell` and `zhy-ModuleMain` are `挚护易`. Never call a `zhy` host `挚护医`.
 
-Weekly body format (基础规范):
-1. `{reporter}汇报周期: YYYY年M月D日 — YYYY年M月D日`（明确本周起止日期）
+Weekly body format:
+1. `{reporter}汇报周期: YYYY年M月D日 — YYYY年M月D日`
 2. `一、本周总结`
-3. `二、本周任务完成情况`：表格罗列事项与完成状态；蓝色=进行中，绿色=已完成，红色=异常/风险；未完成须备注阻碍原因与预计完成时间
+3. `二、本周任务完成情况`
 4. `三、下周工作计划`
 
 Optional parameters:
+- `--week=YYYY-Www`
+- `--date=YYYY-MM-DD`
 - `--level=brief|standard|detailed`
-- `--diff`
 - `--reporter=`

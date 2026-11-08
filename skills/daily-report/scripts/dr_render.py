@@ -3,11 +3,14 @@
 dr_render.py - DailyReport Markdown template renderer
 
 Renders daily, weekly, and monthly Markdown reports from dr_analyze.py JSON.
+
+Weekly body prose is supplied by the caller (AI). This script fills
+frontmatter and titles; it does not invent weekly tasks from commit messages.
+
 """
 
 import argparse
 import json
-import re
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -384,21 +387,22 @@ def render_requirement_sections(analysis):
     return "\n\n".join(sections)
 
 
-def render_weekly_summary(analysis, metrics):
-    tasks = weekly_task_items(analysis)
-    if not tasks:
-        return "本周暂无明确任务进展，待补充实际完成工作。"
-    titles = [task["title"] for task in tasks[:3]]
-    focus = "、".join(titles)
-    if len(tasks) == 1:
-        return (
-            f"本周重点推进{focus}。"
-            f"相关能力已完成开发与基础验证，后续继续跟进联调、测试与问题修复。"
-        )
-    return (
-        f"本周重点围绕{focus}推进。"
-        f"各项任务已完成开发与基础验证，后续继续跟进联调、测试与问题修复。"
-    )
+WEEKLY_SUMMARY_PLACEHOLDER = "待根据本周 Git diff 撰写本周总结。"
+WEEKLY_TASKS_PLACEHOLDER = (
+    "**任务一：**\n\n"
+    "| 事项 | 状态 |\n"
+    "|------|------|\n"
+    "| 待根据本周 Git diff 填写任务 | <font color=\"blue\">进行中</font> |"
+)
+WEEKLY_PLAN_PLACEHOLDER = "1. 待根据本周 Git diff 撰写下周计划。"
+
+
+def weekly_prose(metadata, key, placeholder):
+    value = (metadata or {}).get(key)
+    if value is None:
+        return placeholder
+    text = str(value).strip()
+    return text or placeholder
 
 
 def resolve_reporter_name(metadata, metrics):
@@ -552,19 +556,6 @@ def render_status_table(rows, column_name="事项", default_status=STATUS_DONE):
     return "\n".join(lines)
 
 
-def task_sub_items(task):
-    titles = []
-    for message in task.get("messages", []):
-        title = (
-            message.replace("diff-feature: ", "")
-            if str(message).startswith("diff-feature: ")
-            else clean_task_title(message)
-        )
-        if title and title not in titles and not is_supporting_weekly_task(title):
-            titles.append(title)
-    return titles
-
-
 def render_new_repo_items(analysis):
     repos = analysis.get("new_repos_detected") or []
     if not repos:
@@ -580,241 +571,15 @@ def render_new_repo_items(analysis):
     return "\n".join(lines)
 
 
-def clean_task_title(message):
-    title = re.sub(r"^\s*\[[^\]]+\]\s*", "", message or "").strip()
-    title = re.sub(r"^\s*(feat|fix|docs|chore|refactor|test|style|perf)(\(.+?\))?:\s*", "", title, flags=re.IGNORECASE)
-    if title == "移除脏数据":
-        return "清理面试模块冗余配置和页面脏数据"
-    title = title.lstrip(":：").strip()
-    return title or "待补充任务名称"
-
-
-
-
-def is_supporting_weekly_task(title):
-    lowered = title.lower()
-    return any(keyword in lowered for keyword in ["tobb资源引用", "资源引用", "优化图片资源", "代码提交", "代码格式化", "xml格式化", "硬编码尺寸", "格式化"])
-
-
-def weekly_supporting_items(analysis):
-    items = []
-    for repo in analysis.get("active_repos") or []:
-        for commit in repo_commits(repo):
-            message = commit.get("subject") or commit.get("message", "")
-            title = message.replace("diff-feature: ", "") if str(message).startswith("diff-feature: ") else clean_task_title(message)
-            if is_supporting_weekly_task(title) and title not in items:
-                items.append(title)
-    return items
-
-def commit_scope(message):
-    match = re.match(r"^\s*(?:\[[^\]]+\]|[a-z]+)\(([^)]+)\)", message or "", flags=re.IGNORECASE)
-    return match.group(1).lower() if match else ""
-
-
-
-def diff_paths(repo):
-    paths = []
-    content = repo.get("diff_content") or ""
-    for line in content.splitlines():
-        if line.startswith("diff --git "):
-            parts = line.split()
-            if len(parts) >= 4:
-                paths.append(parts[3][2:] if parts[3].startswith("b/") else parts[3])
-        elif line.startswith("+++ b/") or line.startswith("--- a/"):
-            paths.append(line[6:].strip())
-    return list(dict.fromkeys(path for path in paths if path and path != "/dev/null"))
-
-
-def diff_features(repo):
-    paths = diff_paths(repo)
-    joined = " ".join(paths).lower()
-    features = []
-    if any(token in joined for token in ["interview_manage", "interviewmanage", "activity_interview_manage", "item_interview_manage"]):
-        features.append("面试管理页面布局")
-    if any(token in joined for token in ["ordercontent", "customer", "content_order", "content_customer", "order_service"]):
-        features.append("订单/客资内容展示")
-    if any(token in joined for token in ["resume", "简历"]):
-        features.append("面试简历操作栏")
-    if any(token in joined for token in ["room_chat", "chatmessage", "interviewroomchat"]):
-        features.append("面试房间聊天组件")
-    return features
-
-
-def diff_bucket(repo, message, title):
-    features = diff_features(repo)
-    if any(feature in features for feature in ["面试管理页面布局", "订单/客资内容展示", "面试简历操作栏"]):
-        return "面试管理页面建设与优化"
-    if "面试房间聊天组件" in features:
-        return "面试房间聊天能力建设"
-    return ""
-
-def task_bucket(message, title):
-    scope = commit_scope(message)
-    content = f"{scope} {title}".lower()
-    if any(keyword in content for keyword in ["面试管理", "面试列表", "快速面试", "客资", "订单", "简历操作栏"]):
-        return "面试管理页面建设与优化"
-    if any(keyword in content for keyword in ["聊天组件", "chatmessage", "room_chat", "聊天输入"]):
-        return "面试房间聊天能力建设"
-    if any(keyword in content for keyword in ["录制", "补偿上传", "轮询"]):
-        return "面试业务流程与管理功能开发"
-    if any(keyword in content for keyword in ["interviewmeeting", "美颜", "麦克风", "摄像头", "成员管理", "服务人员", "扬声器", "房间", "邀请", "微信分享", "二次确认"]):
-        return "面试会议房间能力完善"
-    if any(keyword in content for keyword in ["ui", "layout", "recyclerview", "样式", "浮窗", "屏幕共享", "更多", "底部栏", "音视频状态"]):
-        return "面试相关界面与交互体验优化"
-    if any(keyword in content for keyword in ["api", "utils", "interviewid", "接口", "请求", "网络", "context"]):
-        return "面试基础接口与工具能力建设"
-    return title
-
-
-
-def task_group_key(title):
-    words = title.split()
-    if len(words) >= 2:
-        return " ".join(words[:2]).lower()
-    return title.lower()
-
-
-def merge_task_title(existing_title, new_title):
-    existing_words = existing_title.split()
-    new_words = new_title.split()
-    common = []
-    for existing_word, new_word in zip(existing_words, new_words):
-        if existing_word.lower() != new_word.lower():
-            break
-        common.append(existing_word)
-    if len(common) >= 2:
-        return " ".join(common)
-    return existing_title
-
-
-def weekly_task_items(analysis):
-    grouped = {}
-    for repo in analysis.get("active_repos") or []:
-        stats = repo_diff_stats(repo)
-        for commit in repo_commits(repo):
-            message = commit.get("subject") or commit.get("message", "")
-            title = clean_task_title(message)
-            if is_supporting_weekly_task(title):
-                continue
-            bucket = diff_bucket(repo, message, title) or task_bucket(message, title)
-            key = bucket.lower() if bucket != title else task_group_key(title)
-            if key not in grouped:
-                grouped[key] = {
-                    "title": bucket,
-                    "messages": [],
-                    "hashes": [],
-                    "files_changed": 0,
-                    "insertions": 0,
-                    "deletions": 0,
-                    "commit_count": 0,
-                }
-            task = grouped[key]
-            if task["title"] == title:
-                task["title"] = merge_task_title(task["title"], title)
-            task["messages"].append(message or "待补充提交说明")
-            for feature in diff_features(repo):
-                marker = f"diff-feature: {feature}"
-                if marker not in task["messages"]:
-                    task["messages"].append(marker)
-            task["hashes"].append(commit_short_hash(commit))
-            task["files_changed"] += safe_int(stats.get("files_changed"))
-            task["insertions"] += safe_int(stats.get("insertions"))
-            task["deletions"] += safe_int(stats.get("deletions"))
-            task["commit_count"] += 1
-    return list(grouped.values())
-
-def task_detail_summary(task):
-    titles = task_sub_items(task)
-    if not titles:
-        return "完成相关开发、调整和基础验证工作。"
-    if len(titles) == 1:
-        return f"完成{titles[0]}相关开发、调整和基础验证工作。"
-
-    bullet_lines = "\n".join(f"  - {title}" for title in titles[:8])
-    suffix = "\n  - 其他相关联调和问题修复" if len(titles) > 8 else ""
-    return f"完成以下任务：\n{bullet_lines}{suffix}"
-
-
-def describe_weekly_task(task):
-    return task_detail_summary(task)
-
-
-def infer_status_column_name(items):
-    joined = " ".join(items)
-    if any(token in joined for token in ["支付", "微信", "支付宝", "转账", "扫码"]):
-        return "渠道"
-    if any(token in joined for token in ["模块", "页面", "房间", "能力"]):
-        return "模块"
-    if any(token in joined for token in ["功能", "接口", "联调", "自测"]):
-        return "功能"
-    return "事项"
-
-
-def render_weekly_task_block(index, title, items, default_status=STATUS_DONE):
-    heading = f"**任务{chinese_number(index)}：{title}**"
-    rows = items or [title]
-    column_name = infer_status_column_name(
-        [r if isinstance(r, str) else (r[0] if isinstance(r, (tuple, list)) else r.get("item") or r.get("事项") or "") for r in rows]
-    )
-    table = render_status_table(rows[:8], column_name=column_name, default_status=default_status)
-    return f"{heading}\n\n{table}"
-
-
-def render_weekly_task_sections(analysis):
-    tasks = weekly_task_items(analysis)
-    supporting = weekly_supporting_items(analysis)
-    if not tasks and not supporting:
-        return render_weekly_task_block(
-            1,
-            "",
-            [{"item": "待补充本周实际完成任务", "status": STATUS_IN_PROGRESS, "remark": "待补充阻碍原因与预计完成时间"}],
-            default_status=STATUS_IN_PROGRESS,
-        )
-
-    sections = []
-    for index, task in enumerate(tasks, start=1):
-        items = task_sub_items(task)
-        if not items:
-            items = [task["title"]]
-        sections.append(render_weekly_task_block(index, task["title"], items))
-
-    if supporting:
-        sections.append(
-            render_weekly_task_block(
-                len(sections) + 1,
-                "其他/支撑性调整",
-                supporting[:8],
-                default_status=STATUS_DONE,
-            )
-        )
-    return "\n\n".join(sections)
-
-
-def render_weekly_next_plan_items(analysis):
-    tasks = weekly_task_items(analysis)
-    if not tasks:
-        return "1. 补充本周任务归档，并明确下周待推进事项。"
-    return "\n".join(
-        f"{index}. 跟进{task['title']}的验证、联调及潜在问题处理。"
-        for index, task in enumerate(tasks[:5], start=1)
-    )
-
-
 def render_weekly_other_items(analysis):
     new_repos = analysis.get("new_repos_detected") or []
-    supporting = weekly_supporting_items(analysis)
-    lines = []
-    if supporting:
-        lines.append(f"- 支撑性调整：{'、'.join(supporting[:8])}。")
-    if new_repos:
-        names = []
-        for repo in new_repos[:8]:
-            repo_name = repo if isinstance(repo, str) else repo.get("name", "未命名仓库")
-            names.append(host_app_display_name(repo_name))
-        lines.append(f"- 本周检测到新增代码仓库/模块：{'、'.join(names)}。")
-    if not lines:
-        lines.append("- 暂无其他补充事项。")
-    return "\n".join(lines)
+    if not new_repos:
+        return "- 暂无其他补充事项。"
+    names = []
+    for repo in new_repos[:8]:
+        repo_name = repo if isinstance(repo, str) else repo.get("name", "未命名仓库")
+        names.append(host_app_display_name(repo_name))
+    return f"- 本周检测到新增代码仓库/模块：{'、'.join(names)}。"
 
 
 def render_metrics_table(metrics):
@@ -874,7 +639,7 @@ def build_frontmatter(report_type, analysis, metadata, metrics):
         common["title"] = f"周报 {week}"
         common["week"] = week
         common["date_range"] = {"from": date_range.get("from", date_value), "to": inclusive_end_date(date_range.get("to", date_value))}
-        common["source"] = metadata.get("source", "daily-summary")
+        common["source"] = metadata.get("source", "diff-analysis")
     elif report_type == "monthly":
         month = metadata.get("month") or date_value[:7]
         common["title"] = f"月报 {month}"
@@ -911,12 +676,14 @@ def template_context(report_type, analysis, metadata, metrics):
     iso_year, iso_week_text = week.split("-W")
     month = metadata.get("month") or date_value[:7]
     month_year, month_number = month.split("-")
-    source = metadata.get("source", "daily-summary" if report_type == "weekly" else "weekly-summary")
+    source = metadata.get("source", "diff-analysis" if report_type == "weekly" else "weekly-summary")
 
     date_from_cn = format_cn_date(date_range.get("from") or date_value)
     date_to_cn = format_cn_date(inclusive_end_date(date_range.get("to") or date_value))
     reporter_name = resolve_reporter_name(metadata, metrics)
-    weekly_summary = metadata.get("summary") if report_type == "weekly" and metadata.get("summary") else render_weekly_summary(analysis, metrics)
+    weekly_summary = weekly_prose(metadata, "summary", WEEKLY_SUMMARY_PLACEHOLDER)
+    weekly_task_sections = weekly_prose(metadata, "weekly_task_sections", WEEKLY_TASKS_PLACEHOLDER)
+    weekly_next_plan_items = weekly_prose(metadata, "weekly_next_plan_items", WEEKLY_PLAN_PLACEHOLDER)
 
     context = {
         "frontmatter": format_frontmatter(build_frontmatter(report_type, analysis, metadata, metrics)),
@@ -933,8 +700,8 @@ def template_context(report_type, analysis, metadata, metrics):
         "weekly_header": build_weekly_header(reporter_name, date_from_cn, date_to_cn),
         "weekly_summary": weekly_summary,
         "requirement_sections": render_requirement_sections(analysis),
-        "weekly_task_sections": render_weekly_task_sections(analysis),
-        "weekly_next_plan_items": render_weekly_next_plan_items(analysis),
+        "weekly_task_sections": weekly_task_sections,
+        "weekly_next_plan_items": weekly_next_plan_items,
         "weekly_other_items": render_weekly_other_items(analysis),
         "repo_sections": render_repo_sections(analysis, metadata.get("level", "standard")),
         "numbered_work_items": render_numbered_work_items(analysis, report_type),
@@ -979,8 +746,10 @@ def parse_args(argv=None):
     parser.add_argument("--week", default=None, help="周标签 YYYY-Www")
     parser.add_argument("--month", default=None, help="月标签 YYYY-MM")
     parser.add_argument("--level", default=None, help="详细度 brief/standard/detailed")
-    parser.add_argument("--source", default=None, help="数据来源标记")
-    parser.add_argument("--summary", default=None, help="可选 AI 总结文本")
+    parser.add_argument("--source", default=None, help="数据来源标记（周报固定 diff-analysis）")
+    parser.add_argument("--summary", default=None, help="周报第一节：本周总结（AI 撰写）")
+    parser.add_argument("--tasks", default=None, help="周报第二节：任务完成情况 Markdown（AI 撰写）")
+    parser.add_argument("--plan", default=None, help="周报第三节：下周计划（AI 撰写）")
     parser.add_argument("--reporter", default=None, help="周报汇报人姓名")
     parser.add_argument("--generated", default=None, help="生成时间 ISO 字符串")
     parser.add_argument("--template-dir", default=None, help="自定义模板目录")
@@ -997,6 +766,8 @@ def main(argv=None):
         "level": args.level,
         "source": args.source,
         "summary": args.summary,
+        "weekly_task_sections": args.tasks,
+        "weekly_next_plan_items": args.plan,
         "reporter": args.reporter,
         "generated": args.generated,
     }

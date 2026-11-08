@@ -1,17 +1,16 @@
 # DailyReport
 
-一个低成本的开发者日报/周报/月报生成工具。它既可以作为 `skill` 被 Codex 等工具发现，也可以在支持插件命令的 AI 工具中显示为菜单命令。
+一个低成本的开发者周报生成工具（可选日报/月报）。它既可以作为 `skill` 被 Codex 等工具发现，也可以在支持插件命令的 AI 工具中显示为菜单命令。主路径是：对着 Git diff，由 AI 写面向人的周报。
 
 ## 功能特性
 
-- 📊 **自动生成报告** - 基于 Git 提交历史生成日报、周报、月报
+- 📊 **周报主路径** - 对目标周跑 Git diff，由 AI 写成任务周报
 - 🔍 **多仓库支持** - 扫描工作区，自动发现和管理多个 Git 仓库
 - 🧭 **动态仓库发现兜底** - 当配置中的 `repositories` 为空时，分析脚本会基于 `workspace_root` 自动发现仓库
 - 📝 **Obsidian 兼容** - 输出标准 Markdown，支持 YAML frontmatter 和标签
-- 🤖 **AI 驱动** - 使用 AI 总结代码变更，生成人类可读的报告
-- ⚡ **Token 优化** - 周报/月报优先汇总已有报告，减少 API 调用
+- 🤖 **AI 写周报** - 以 Git diff 为证据，生成面向人的任务周报
 - 🔒 **只读安全** - 所有 Git 操作均为只读，不会修改仓库
-- 🚀 **分析性能优化** - 多仓库分析使用线程池并发执行，降低日报生成等待时间
+- 🚀 **分析性能优化** - 多仓库分析使用线程池并发执行，降低周报等待时间
 
 ## 安装
 
@@ -94,9 +93,6 @@ ln -s ~/.codex/daily-report/skills/daily-report ~/.agents/skills/daily-report
 /daily-report:dr_init
 ```
 
-或说:
-> "帮我初始化 daily report"
-
 初始化过程会:
 1. 询问工作区根目录（存放 Git 仓库的位置）
 2. 询问 Obsidian 仓库目录（报告输出位置）
@@ -104,51 +100,39 @@ ln -s ~/.codex/daily-report/skills/daily-report ~/.agents/skills/daily-report
 4. 扫描并发现 Git 仓库
 5. 保存配置到 `~/.config/dailyreport/config.json`
 
-### 生成报告
+### 生成周报（主路径）
 
-#### 日报
-```text
-/daily-report:dr_daily
-```
-或说: "生成今天的日报"
-
-参数:
-- `--level=brief|standard|detailed` - 详细程度（默认: standard）
-- `--date=YYYY-MM-DD` - 指定日期（默认: 今天）
-
-#### 周报
 ```text
 /daily-report:dr_weekly
 ```
-或说: "生成本周报"
+
+或说: "根据 Git diff 生成本周周报"
+
+始终对目标周跑 `dr_analyze.py --diff`，再由 AI 按 diff 写正文。不会读取日报来代替分析。
 
 参数:
+- `--week=YYYY-Www` - 指定 ISO 周（默认: 当前周）
+- `--date=YYYY-MM-DD` - 指定该日期所在周
 - `--level=brief|standard|detailed` - 详细程度（默认: brief）
-- `--diff` - 包含 diff 分析
+- `--reporter=` - 周报标题中的汇报人
 
-#### 月报
+### 可选：日报 / 月报
+
+日报是独立的 Git 活动记录，**不作为周报输入**。月报只汇总已有周报；没有周报时先生成周报。
+
 ```text
+/daily-report:dr_daily
 /daily-report:dr_monthly
-```
-或说: "生成本月报"
-
-参数:
-- `--level=brief|standard|detailed` - 详细程度（默认: brief）
-- `--diff` - 包含 diff 统计
-
-#### 查看状态
-```text
 /daily-report:dr_status
 ```
-或说: "查看 daily report 配置"
 
 ### 详细程度说明
 
-| 级别 | 日报 | 周报/月报 |
-|------|------|-----------|
-| **brief** | 每个仓库: 提交数 + 一行总结 | 汇总提交数和主要变更 |
-| **standard** | 提交列表 + 关键文件变更 | 汇总 + 重要变更说明 |
-| **detailed** | 逐提交分析 + 完整 diff | 详细分析 + 完整时间线 |
+| 级别 | 日报（可选） | 周报 |
+|------|------|------|
+| **brief** | 每个仓库: 提交数 + 一行总结 | 少量任务主题 + 状态表 |
+| **standard** | 提交列表 + 关键文件变更 | 任务主题展开到子项 |
+| **detailed** | 逐提交分析 + 完整 diff | 更细的事实与验证说明 |
 
 ## 项目结构
 
@@ -199,7 +183,9 @@ DailyReport/
 说明：
 - 报告输出以 `skills/daily-report/templates/daily.md`、`weekly.md`、`monthly.md` 为模板
 - 周报 HTML 必须以 `skills/daily-report/templates/weekly.html` 为唯一样式源，原样复制 `<style>`，只替换正文
-- `dr_render.py` 会根据 `dr_analyze.py` 输出的 JSON 填充 frontmatter、统计、仓库详情和总结骨架
+- 周报始终基于 `dr_analyze.py --diff`，由 AI 写任务正文；`dr_render.py` 只填充 frontmatter/标题，正文必须由 AI 传入
+- 日报是可选独立产物，不参与周报生成
+- 月报只汇总已有周报
 - `repositories` 为空时，`dr_analyze.py` 会回退到基于 `workspace_root` 的动态发现模式
 - 推荐仍然通过 `/daily-report:dr_init` 注册仓库，这样可以保留每个仓库的绑定用户和注册时间
 

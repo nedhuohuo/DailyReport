@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>nedhuo汇报周期: 2026年8月31日 — 2026年9月6日</title>
+<!-- WEEKLY_HTML_STYLE_LOCKED: copy this <style> block verbatim. Do not restyle. -->
+<style>
+:root{--text:#1f2328;--muted:#57606a;--border:#d0d7de;--bg:#fff;--head-bg:#f6f8fa}
+*{box-sizing:border-box}body{margin:0;padding:32px 20px 48px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--text);background:#f3f4f6;line-height:1.7}
+.page{max-width:860px;margin:0 auto;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:40px 44px}
+h1{margin:0 0 28px;font-size:1.55rem;border-bottom:1px solid var(--border);padding-bottom:16px}h2{margin:32px 0 14px;font-size:1.2rem}
+p{margin:0 0 12px}.task-title{margin:22px 0 10px;font-weight:600}
+.sub-title{margin:16px 0 8px;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:0 0 8px;font-size:.95rem}th,td{border:1px solid var(--border);padding:10px 12px;text-align:left;vertical-align:top}th{background:var(--head-bg);font-weight:600}
+td.status{white-space:nowrap;width:8.5em}ol{margin:0;padding-left:1.4em}li{margin:6px 0}
+.footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--border);color:var(--muted);font-size:.85rem}
+@media print{body{background:#fff;padding:0}.page{border:none;border-radius:0;padding:0}}
+</style>
+</head>
+<body>
+<article class="page">
+<h1>nedhuo汇报周期: 2026年8月31日 — 2026年9月6日</h1>
+<h2>一、本周总结</h2>
+<p>本周共计进行三块工作：通用问答体验完善、通用组件沉淀、会话列表一键清除未读。</p>
+<p>在上周通用问答基础上，补齐标题栏扬声器开关和回答流式播报，生成中展示思考态，点踩可提交标签、文字或语音反馈。历史侧栏支持删除确认并重选会话，推荐问题支持换一批、最多三条。通用侧落地头像组、整数步进器、两级树选择和空布局等可复用组件。会话列表支持一键将全部未读标记已读，并同步清掉手动标记未读，相关版本已同步到挚护办。</p>
+<p>下周继续通用问答宿主接入、空布局预设核对，以及会话已读能力回归。</p>
+<h2>二、本周任务完成情况</h2>
+<p class="task-title"><strong>任务一：通用问答体验完善</strong></p>
+<p class="sub-title">1. 问答页播报与思考态</p>
+<table><thead><tr><th>事项</th><th>状态</th></tr></thead><tbody>
+<tr><td>标题栏扬声器开关，回答支持流式语音播报</td><td class="status">✅ 已完成</td></tr>
+<tr><td>回答生成中展示「思考中」状态</td><td class="status">✅ 已完成</td></tr>
+<tr><td>流式更新时列表不再闪烁抖动</td><td class="status">✅ 已完成</td></tr>
+<tr><td>键盘弹起与沉浸式标题栏适配</td><td class="status">✅ 已完成</td></tr>
+</tbody></table>
+<p class="sub-title">2. 点踩反馈</p>
+<table><thead><tr><th>事项</th><th>状态</th></tr></thead><tbody>
+<tr><td>点踩弹出反馈框，支持标签、文字和语音</td><td class="status">✅ 已完成</td></tr>
+<tr><td>反馈提交、取消与必填校验提示</td><td class="status">✅ 已完成</td></tr>
+</tbody></table>
+<p class="sub-title">3. 历史侧栏与推荐问题</p>
+<table><thead><tr><th>事项</th><th>状态</th></tr></thead><tbody>
+<tr><td>历史会话删除确认，删除后重选当前会话</td><td class="status">✅ 已完成</td></tr>
+<tr><td>回答后补充推荐问题，「换一批」最多三条</td><td class="status">✅ 已完成</td></tr>
+</tbody></table>
+<p class="task-title"><strong>任务二：通用组件沉淀</strong></p>
+<p class="sub-title">1. 头像与步进器</p>
+<table><thead><tr><th>事项</th><th>状态</th></tr></thead><tbody>
+<tr><td>头像、头像组支持角标、边框，角标绕过裁剪绘制</td><td class="status">✅ 已完成</td></tr>
+<tr><td>整数步进器：越界回夹、触控热区、固定左右加减</td><td class="status">✅ 已完成</td></tr>
+</tbody></table>
+<p class="sub-title">2. 树选择、空布局与 Tab</p>
+<table><thead><tr><th>事项</th><th>状态</th><th>备注</th></tr></thead><tbody>
+<tr><td>两级树形选择改为列表实现</td><td class="status">✅ 已完成</td><td></td></tr>
+<tr><td>Tab 组件迁入通用模块</td><td class="status">✅ 已完成</td><td></td></tr>
+<tr><td>通用空布局（无数据 / 权限 / 审核等预设）</td><td class="status"><font color="blue">进行中</font></td><td>部分预设图文待核对；预计下周三完成</td></tr>
+</tbody></table>
+<p class="task-title"><strong>任务三：会话列表一键清除未读</strong></p>
+<table><thead><tr><th>事项</th><th>状态</th></tr></thead><tbody>
+<tr><td>会话页一键将全部未读标记已读，并清掉手动标记未读</td><td class="status">✅ 已完成</td></tr>
+<tr><td>折叠会话入口未读同步，界面先清零再校准</td><td class="status">✅ 已完成</td></tr>
+<tr><td>确认弹窗与成功 / 失败提示</td><td class="status">✅ 已完成</td></tr>
+<tr><td>挚护办同步会话组件版本</td><td class="status">✅ 已完成</td></tr>
+</tbody></table>
+<h2>三、下周工作计划</h2>
+<ol>
+<li>通用问答接入挚护办，联调扬声器播报、点踩反馈弹框和历史删除。</li>
+<li>核对通用空布局预设图文，并在业务页落地头像、步进器和树选择。</li>
+<li>会话一键标记已读随挚护办版本做回归。</li>
+</ol>
+<div class="footer">由 DailyReport 周报生成 · 2026-W36</div>
+</article>
+</body>
+</html>

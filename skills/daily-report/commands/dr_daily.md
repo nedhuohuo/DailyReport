@@ -2,6 +2,8 @@
 description: "Generate daily report from Git activity across configured repositories"
 ---
 
+Optional standalone daily. It is not an input to weekly generation.
+
 Load and use the daily-report skill to generate a daily report.
 
 Canonical plugin command: `/daily-report:dr_daily`

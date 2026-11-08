@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>nedhuo汇报周期: 2026年9月7日 — 2026年9月13日</title>
+<!-- WEEKLY_HTML_STYLE_LOCKED: copy this <style> block verbatim. Do not restyle. -->
+<style>
+:root{--text:#1f2328;--muted:#57606a;--border:#d0d7de;--bg:#fff;--head-bg:#f6f8fa}
+*{box-sizing:border-box}body{margin:0;padding:32px 20px 48px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--text);background:#f3f4f6;line-height:1.7}
+.page{max-width:860px;margin:0 auto;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:40px 44px}
+h1{margin:0 0 28px;font-size:1.55rem;border-bottom:1px solid var(--border);padding-bottom:16px}h2{margin:32px 0 14px;font-size:1.2rem}
+p{margin:0 0 12px}.task-title{margin:22px 0 10px;font-weight:600}
+.sub-title{margin:16px 0 8px;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:0 0 8px;font-size:.95rem}th,td{border:1px solid var(--border);padding:10px 12px;text-align:left;vertical-align:top}th{background:var(--head-bg);font-weight:600}
+td.status{white-space:nowrap;width:8.5em}ol{margin:0;padding-left:1.4em}li{margin:6px 0}
+.footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--border);color:var(--muted);font-size:.85rem}
+@media print{body{background:#fff;padding:0}.page{border:none;border-radius:0;padding:0}}
+</style>
+</head>
+<body>
+<article class="page">
+<h1>nedhuo汇报周期: 2026年9月7日 — 2026年9月13日</h1>
+<h2>一、本周总结</h2>
+<p>本周共计进行三块工作：通用问答接入挚护办并补齐回答体验、通用组件继续沉淀、H5 标准桥 V2 能力补齐。</p>
+<p>在上周通用问答基础上，挚护办悬浮入口按配置拉起原生问答页或继续走 H5，并同步问答组件版本、修复语音引擎先上崩溃。回答支持视频封面与播放，Markdown 表格配色与气泡一致，流式生成时链接可点、列表跟到底且不再闪动；点踩反馈按评分落库，失败回答给出友好提示。通用侧核对空布局预设图文并扩类型，头像角标改为内部子视图，新增任意位置/底部弹窗、单双滑块和图片预览。H5 标准桥补齐 V2 登录、权限、设备信息和导航条等接口，挚护办主页修复从子页返回时列表焦点高亮盖住主内容。</p>
+<p>下周继续原生问答在挚护办的联调回归，以及 H5 V2 与页面侧的对表验证。</p>
+<h2>二、本周任务完成情况</h2>
+<p class="task-title"><strong>任务一：通用问答接入挚护办与体验完善</strong></p>
+<p class="sub-title">1. 挚护办入口与版本</p>
+<table><thead><tr><th>事项</th><th>状态</th></tr></thead><tbody>
+<tr><td>悬浮入口按模式拉起原生问答页，否则走 H5</td><td class="status">✅ 已完成</td></tr>
+<tr><td>挚护办同步问答组件版本，修复语音引擎先上崩溃</td><td class="status">✅ 已完成</td></tr>
+<tr><td>悬浮按钮去掉默认焦点高亮</td><td class="status">✅ 已完成</td></tr>
+</tbody></table>
+<p class="sub-title">2. 回答内容与异常</p>
+<table><thead><tr><th>事项</th><th>状态</th></tr></thead><tbody>
+<tr><td>回答中的视频解析为封面，点击可播放</td><td class="status">✅ 已完成</td></tr>
+<tr><td>Markdown 表格配色与气泡底一致，不再一行深一行浅</td><td class="status">✅ 已完成</td></tr>
+<tr><td>流式生成时链接可点、列表跟到底、不闪烁</td><td class="status">✅ 已完成</td></tr>
+<tr><td>后端错误帧识别，失败回答展示友好提示</td><td class="status">✅ 已完成</td></tr>
+</tbody></table>
+<p class="sub-title">3. 反馈与操作区</p>
+<table><thead><tr><th>事项</th><th>状态</th></tr></thead><tbody>
+<tr><td>点赞/点踩按评分落库，成功与取消提示文案调整</td><td class="status">✅ 已完成</td></tr>
+<tr><td>底部操作区只挂最后一条 AI 回答</td><td class="status">✅ 已完成</td></tr>
+<tr><td>语音播报不朗读链接地址</td><td class="status">✅ 已完成</td></tr>
+</tbody></table>
+<p class="task-title"><strong>任务二：通用组件沉淀</strong></p>
+<p class="sub-title">1. 空布局与头像</p>
+<table><thead><tr><th>事项</th><th>状态</th></tr></thead><tbody>
+<tr><td>空布局扩类型并核对预设图文（无数据 / 权限 / 审核 / 面试等）</td><td class="status">✅ 已完成</td></tr>
+<tr><td>头像角标改为内部子视图，补充动态头像组示例</td><td class="status">✅ 已完成</td></tr>
+</tbody></table>
+<p class="sub-title">2. 弹窗、滑块与图片预览</p>
+<table><thead><tr><th>事项</th><th>状态</th></tr></thead><tbody>
+<tr><td>任意位置弹窗与带头部底部弹窗，含位置动画</td><td class="status">✅ 已完成</td></tr>
+<tr><td>单滑块与双滑块（区间），支持步长、数值气泡和无障碍</td><td class="status">✅ 已完成</td></tr>
+<tr><td>图片预览组件，支持独立页面打开</td><td class="status">✅ 已完成</td></tr>
+</tbody></table>
+<p class="task-title"><strong>任务三：H5 标准桥与挚护办主页</strong></p>
+<table><thead><tr><th>事项</th><th>状态</th></tr></thead><tbody>
+<tr><td>V2：查询已注册能力、导航条高度、设备信息（含鸿蒙）</td><td class="status">✅ 已完成</td></tr>
+<tr><td>V2：登录拉起与登录状态、录音/定位权限、拍照回包</td><td class="status">✅ 已完成</td></tr>
+<tr><td>登录回调只回一次，避免重复弹结果</td><td class="status">✅ 已完成</td></tr>
+<tr><td>挚护办主页从子页返回时，列表焦点高亮不再盖住主内容</td><td class="status">✅ 已完成</td></tr>
+</tbody></table>
+<h2>三、下周工作计划</h2>
+<ol>
+<li>挚护办原生问答联调回归：扬声器播报、点踩反馈、视频播放、失败提示与悬浮入口。</li>
+<li>业务页落地空布局、弹窗、滑块和图片预览。</li>
+<li>H5 标准桥 V2 与页面侧对表（登录、权限、设备信息、导航条），V1 保持不动。</li>
+</ol>
+<div class="footer">由 DailyReport 周报生成 · 2026-W37</div>
+</article>
+</body>
+</html>

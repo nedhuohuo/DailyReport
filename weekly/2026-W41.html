@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>nedhuo汇报周期: 2026年10月5日 — 2026年10月11日</title>
+<!-- WEEKLY_HTML_STYLE_LOCKED: copy this <style> block verbatim. Do not restyle. -->
+<style>
+:root{--text:#1f2328;--muted:#57606a;--border:#d0d7de;--bg:#fff;--head-bg:#f6f8fa}
+*{box-sizing:border-box}body{margin:0;padding:32px 20px 48px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--text);background:#f3f4f6;line-height:1.7}
+.page{max-width:860px;margin:0 auto;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:40px 44px}
+h1{margin:0 0 28px;font-size:1.55rem;border-bottom:1px solid var(--border);padding-bottom:16px}h2{margin:32px 0 14px;font-size:1.2rem}
+p{margin:0 0 12px}.task-title{margin:22px 0 10px;font-weight:600}
+.sub-title{margin:16px 0 8px;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:0 0 8px;font-size:.95rem}th,td{border:1px solid var(--border);padding:10px 12px;text-align:left;vertical-align:top}th{background:var(--head-bg);font-weight:600}
+td.status{white-space:nowrap;width:8.5em}ol{margin:0;padding-left:1.4em}li{margin:6px 0}
+.footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--border);color:var(--muted);font-size:.85rem}
+@media print{body{background:#fff;padding:0}.page{border:none;border-radius:0;padding:0}}
+</style>
+</head>
+<body>
+<article class="page">
+<h1>nedhuo汇报周期: 2026年10月5日 — 2026年10月11日</h1>
+<h2>一、本周总结</h2>
+<p>本周集中补通用组件，并整理 MasterGo 出 UI 技能。10 月 7 日到 8 日做出气泡弹窗和滑动单元，10 月 9 日到 10 日继续改通用 Tab：图标和文字可以横排或竖排，页签能按内容宽度排布，并和 ViewPager2 同步切页。指示器画出槽位以外时，多出来的留白和调用方自己的内边距分开保存再叠加，不再互相覆盖。MasterGo 出 UI 技能已写上知护办、颐挚的组件优先级和远端依赖，目前还在用真实项目回训，规则尚未收口。</p>
+<h2>二、本周任务完成情况</h2>
+<p class="task-title"><strong>任务一：气泡弹窗</strong></p>
+<table><thead><tr><th>事项</th><th>状态</th></tr></thead><tbody>
+<tr><td>可锚在目标上方、下方，或按上下空间自动选方向；箭头可靠左、居中、靠右，底边避开圆角</td><td class="status">✅ 已完成</td></tr>
+<tr><td>条目和点击交给外部列表适配器；列表变化后重新测量位置，锚点离开窗口即关闭</td><td class="status">✅ 已完成</td></tr>
+<tr><td>宽高、圆角、颜色和偏移可从 XML 取默认，也可用构建参数覆盖；点击外部关闭</td><td class="status">✅ 已完成</td></tr>
+<tr><td>示例页可切换方向、对齐和列表内容</td><td class="status">✅ 已完成</td></tr>
+</tbody></table>
+<p class="task-title"><strong>任务二：滑动单元</strong></p>
+<table><thead><tr><th>事项</th><th>状态</th></tr></thead><tbody>
+<tr><td>左右操作区与内容一起平移；起始侧、结束侧随界面方向映射</td><td class="status">✅ 已完成</td></tr>
+<tr><td>支持代码按钮和 XML 操作区，一侧最多四项；图文可横排或竖排；点击后先收起再回调</td><td class="status">✅ 已完成</td></tr>
+<tr><td>松手按滑动速度和是否过半决定展开或收回，不会从一侧直接跳到另一侧</td><td class="status">✅ 已完成</td></tr>
+<tr><td>横滑开始可通知页面，便于列表里收起上一项；组件本身不自动互斥</td><td class="status">✅ 已完成</td></tr>
+</tbody></table>
+<p class="task-title"><strong>任务三：通用 Tab</strong></p>
+<table><thead><tr><th>事项</th><th>状态</th></tr></thead><tbody>
+<tr><td>图标与文字支持横排、竖排</td><td class="status">✅ 已完成</td></tr>
+<tr><td>「无指示器」改为普通样式下关闭指示器；胶囊高度只保留一套算法，项间距对各样式都生效</td><td class="status">✅ 已完成</td></tr>
+<tr><td>关联 ViewPager2：选中页签和页面互相跟随，同一个 ViewPager2 重复绑定不会重复注册</td><td class="status">✅ 已完成</td></tr>
+<tr><td>新增按内容宽度排布；调用方内边距与指示器溢出留白分开保存再叠加</td><td class="status">✅ 已完成</td></tr>
+</tbody></table>
+<p class="task-title"><strong>任务四：MasterGo 出 UI 技能整理</strong></p>
+<table><thead><tr><th>事项</th><th>状态</th></tr></thead><tbody>
+<tr><td>按设计链接或选中图层取数，再落到工程已有组件和资源</td><td class="status">✅ 已完成</td></tr>
+<tr><td>接入方式不再绑死单一客户端；知护办资源命名、颐挚组件优先级和远端依赖已写入规则</td><td class="status">✅ 已完成</td></tr>
+<tr><td>用真实项目回训规则</td><td class="status"><font color="blue">进行中</font>（真实项目回训中，完成时间未定）</td></tr>
+</tbody></table>
+<h2>三、下周工作计划</h2>
+<ol>
+<li>气泡弹窗接到锚点菜单时，条目点击和是否关闭仍由页面自己的列表适配器决定。</li>
+<li>滑动单元接到可侧滑列表时，在横滑开始回调里收起上一项。</li>
+<li>通用 Tab 接到筛选或分页时，核对内容宽度、指示器留白和 ViewPager2 切页是否一致。</li>
+<li>继续用真实项目回训 MasterGo 出 UI 技能，把页面还原里对不上的规则补回去。</li>
+</ol>
+<div class="footer">由 DailyReport 周报生成 · 2026-W41</div>
+</article>
+</body>
+</html>
