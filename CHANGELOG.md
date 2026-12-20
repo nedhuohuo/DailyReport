@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Support multiple workspace roots through `workspace_roots`, so one config can scan both Android and iOS project directories
+
+### Changed
+- `dr_scan.py --workspace` can be repeated; `--detect-new` scans every configured workspace root
+- `dr_analyze.py` discovers new repositories across all configured workspace roots
+- Weekly task rows must begin with `新增`, `优化`, or `修复` in the sentence body, without a colon
+
 ## [1.0.0] - 2026-04-08
 
 ### Added

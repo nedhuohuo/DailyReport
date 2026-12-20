@@ -21,6 +21,7 @@ CONFIG_PATH = CONFIG_DIR / "config.json"
 DEFAULT_CONFIG = {
     "version": 1,
     "workspace_root": "",
+    "workspace_roots": [],
     "output": {
         "vault_dir": "",
         "base_folder": "DailyReport",
@@ -281,13 +282,45 @@ def json_output(data):
     print(json.dumps(data, ensure_ascii=False, indent=2))
 
 
-def discover_repos(workspace_root, skip_dirs=None):
-    """
-    动态扫描 workspace，发现两层结构内的 Git 仓库。
+def config_workspace_roots(config):
+    """返回配置中的全部工作区根目录，兼容 workspace_roots、workspace_root 和旧版 workspace。"""
+    if not config:
+        return []
 
-    支持:
-    - <repo>/.git
-    - <group>/<repo>/.git
+    roots = []
+    raw_roots = config.get("workspace_roots")
+    if isinstance(raw_roots, str) and raw_roots.strip():
+        roots.append(raw_roots.strip())
+    elif isinstance(raw_roots, list):
+        roots.extend(str(item).strip() for item in raw_roots if str(item).strip())
+
+    if not roots:
+        single = str(config.get("workspace_root") or config.get("workspace") or "").strip()
+        if single:
+            roots.append(single)
+
+    unique_roots = []
+    seen = set()
+    for root in roots:
+        key = str(Path(root).expanduser())
+        if key in seen:
+            continue
+        seen.add(key)
+        unique_roots.append(root)
+    return unique_roots
+
+
+def config_workspace_root(config):
+    """返回第一个工作区根目录，供仍按单工作区读取的旧逻辑使用。"""
+    roots = config_workspace_roots(config)
+    return roots[0] if roots else ""
+
+
+def scan_git_repo_paths(workspace_root, skip_dirs=None, max_depth=5):
+    """
+    找出工作区下的全部 Git 仓库，包含嵌在其他仓库目录里的仓库。
+
+    遇到 .git 后仍继续查看子目录，但不会进入 .git 本身、隐藏目录和 skip_dirs。
     """
     if skip_dirs is None:
         skip_dirs = {
@@ -305,47 +338,87 @@ def discover_repos(workspace_root, skip_dirs=None):
     else:
         skip_dirs = set(skip_dirs)
 
-    base = Path(workspace_root).expanduser().resolve()
+    workspace = Path(workspace_root).expanduser().resolve()
+    if not workspace.is_dir():
+        return []
+
     repos = []
-
-    for entry in sorted(base.iterdir()):
-        if not entry.is_dir() or entry.name.startswith("."):
+    for dirpath, dirnames, _ in os.walk(workspace, topdown=True):
+        current = Path(dirpath)
+        try:
+            depth = len(current.relative_to(workspace).parts)
+        except ValueError:
+            dirnames.clear()
             continue
+        if depth >= max_depth:
+            dirnames.clear()
+            continue
+        dirnames[:] = [
+            name
+            for name in dirnames
+            if name != ".git" and not name.startswith(".") and name not in skip_dirs
+        ]
+        dirnames.sort()
+        if is_git_repo(current):
+            repos.append(current)
+    return repos
 
-        if is_git_repo(entry):
-            user = git_config_user(entry)
+
+def repo_group(path, workspace):
+    try:
+        relative = Path(path).resolve().relative_to(Path(workspace).expanduser().resolve())
+    except ValueError:
+        return ""
+    return relative.parts[0] if len(relative.parts) > 1 else ""
+
+
+def unique_repo_name(path, used_names):
+    """目录名冲突时加上父目录，避免 AppShell 这类重名。"""
+    base = Path(path).name
+    if base not in used_names:
+        used_names.add(base)
+        return base
+    parent = Path(path).parent.name
+    candidate = f"{parent}-{base}"
+    index = 2
+    while candidate in used_names:
+        candidate = f"{parent}-{base}-{index}"
+        index += 1
+    used_names.add(candidate)
+    return candidate
+
+
+def discover_repos(workspace_root, skip_dirs=None, max_depth=5):
+    """
+    动态扫描 workspace 下的全部 Git 仓库，包含嵌套仓库。
+    """
+    return discover_repos_in_workspaces([workspace_root], skip_dirs, max_depth)
+
+
+def discover_repos_in_workspaces(workspace_roots, skip_dirs=None, max_depth=5):
+    """扫描多个工作区下的全部 Git 仓库，跨工作区保持仓库名唯一。"""
+    repos = []
+    used_names = set()
+    seen_paths = set()
+    for workspace_root in workspace_roots or []:
+        resolved_root = str(Path(workspace_root).expanduser().resolve())
+        for path in scan_git_repo_paths(workspace_root, skip_dirs, max_depth):
+            resolved_path = str(path.resolve())
+            if resolved_path in seen_paths:
+                continue
+            seen_paths.add(resolved_path)
+            user = git_config_user(path)
             repos.append(
                 {
-                    "path": str(entry),
-                    "name": entry.name,
-                    "group": "",
+                    "path": str(path),
+                    "name": unique_repo_name(path, used_names),
+                    "group": repo_group(path, workspace_root),
+                    "workspace": resolved_root,
                     "git_user": {
                         "name": user["name"],
                         "email": user["email"],
                     },
+                    "git_user_source": user.get("source", ""),
                 }
             )
-            continue
-
-        if entry.name in skip_dirs:
-            continue
-
-        for sub in sorted(entry.iterdir()):
-            if not sub.is_dir() or sub.name.startswith("."):
-                continue
-            if not is_git_repo(sub):
-                continue
-            user = git_config_user(sub)
-            repos.append(
-                {
-                    "path": str(sub),
-                    "name": sub.name,
-                    "group": entry.name,
-                    "git_user": {
-                        "name": user["name"],
-                        "email": user["email"],
-                    },
-                }
-            )
-
     return repos

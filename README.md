@@ -6,7 +6,7 @@
 
 - 📊 **周报主路径** - 对目标周跑 Git diff，由 AI 写成任务周报
 - 🔍 **多仓库支持** - 扫描工作区，自动发现和管理多个 Git 仓库
-- 🧭 **动态仓库发现兜底** - 当配置中的 `repositories` 为空时，分析脚本会基于 `workspace_root` 自动发现仓库
+- 🧭 **动态仓库发现兜底** - 当配置中的 `repositories` 为空时，分析脚本会基于 `workspace_roots` 自动发现仓库
 - 📝 **Obsidian 兼容** - 输出标准 Markdown，支持 YAML frontmatter 和标签
 - 🤖 **AI 写周报** - 以 Git diff 为证据，生成面向人的任务周报
 - 🔒 **只读安全** - 所有 Git 操作均为只读，不会修改仓库
@@ -94,7 +94,7 @@ ln -s ~/.codex/daily-report/skills/daily-report ~/.agents/skills/daily-report
 ```
 
 初始化过程会:
-1. 询问工作区根目录（存放 Git 仓库的位置）
+1. 询问一个或多个工作区根目录（存放 Git 仓库的位置）
 2. 询问 Obsidian 仓库目录（报告输出位置）
 3. 校验 Obsidian 路径是否存在，不存在时先确认是否创建
 4. 扫描并发现 Git 仓库
@@ -159,7 +159,11 @@ DailyReport/
 ```json
 {
   "version": 1,
-  "workspace_root": "/path/to/your/workspace",
+  "workspace_root": "/path/to/android/artigence",
+  "workspace_roots": [
+    "/path/to/android/artigence",
+    "/path/to/ios/artigence"
+  ],
   "output": {
     "vault_dir": "/path/to/obsidian/vault",
     "base_folder": "DailyReport",
@@ -186,7 +190,7 @@ DailyReport/
 - 周报始终基于 `dr_analyze.py --diff`，由 AI 写任务正文；`dr_render.py` 只填充 frontmatter/标题，正文必须由 AI 传入
 - 日报是可选独立产物，不参与周报生成
 - 月报只汇总已有周报
-- `repositories` 为空时，`dr_analyze.py` 会回退到基于 `workspace_root` 的动态发现模式
+- `repositories` 为空时，`dr_analyze.py` 会回退到基于 `workspace_roots` 的动态发现模式
 - 推荐仍然通过 `/daily-report:dr_init` 注册仓库，这样可以保留每个仓库的绑定用户和注册时间
 
 ## 输出示例

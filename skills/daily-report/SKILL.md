@@ -26,7 +26,7 @@ SKILL_DIR="$(cd "$(dirname "$0")" && pwd)"
 SKILL_DIR="$(dirname "$(readlink -f ~/.agents/skills/daily-report/SKILL.md)" 2>/dev/null || dirname "$(readlink ~/.agents/skills/daily-report/SKILL.md)")"
 ```
 
-Config fields: `workspace_root` (legacy: `workspace`), `output` / `obsidian_vault`, `repositories`. See [CONFIG.md](references/CONFIG.md).
+Config fields: `workspace_roots` (legacy: `workspace_root` / `workspace`), `output` / `obsidian_vault`, `repositories`. See [CONFIG.md](references/CONFIG.md).
 
 ## Commands
 
@@ -100,8 +100,21 @@ Host App names: `zhb-AppShell` → `挚护办`; `zhy-AppShell` and `zhy-ModuleMa
 4. Body is task/function first, never repository activity.
 5. No commit hashes, file counts, insertions/deletions, or “仓库活跃/沉默” in body prose.
 6. Do not invent requirement names. If unknown, leave `任务N` title empty and list concrete items.
-7. Group related commits into a few themes. Preserve user-facing pages as independent tasks (do not merge 面试管理页面 into generic UI).
-8. Reporter: `--reporter` / `defaults.reporter_name`, else first author.
+7. Group related commits into a few themes. Preserve user-facing pages as independent tasks (do not merge 面试管理页面 into generic UI). Each task table has at most 5 rows; merge similar items into summary descriptions. Do not create a task only for host-app dependency version bumps.
+8. Every task-table row must begin with `新增`, `优化`, or `修复` as part of the sentence, without a colon. Use `新增` for a capability that did not exist before this week, `优化` for improving existing behavior, and `修复` for correcting a defect. Write it into the body text, for example `新增回答中的工牌转写条目展示`. Do not write `新增：`. If one row merges mixed work, use the primary word, or write both words in the same cell.
+9. Reporter: `--reporter` / `defaults.reporter_name`, else first author.
+10. **本周总结** is not a compressed task list. See the rules below.
+
+### 本周总结
+
+写给汇报对象，说明本周有哪几块工作、各自的结果。不是任务表的缩写，也不是提交流水账。
+
+- 一段，3 到 5 句。第一句只点出 2 到 4 块工作。
+- 之后每块工作一句，只写结果：现在能做什么，或还差什么。结果句里点明本周是新增、优化还是修复。
+- 不按任务表逐行改写，不按提交顺序排。
+- 表格里的分项、阈值、格式、字段规则、边界情况只留在任务表。
+- 图标替换、依赖版本等支撑项不进总结。
+- 禁止短句连排，禁止一句对应一条任务。
 
 Forbidden: reading `daily/` as the weekly source; skipping `dr_analyze.py`; treating renderer heuristic output as the report.
 
@@ -125,13 +138,13 @@ Summarize **existing weekly reports** for the month. Do not summarize dailies. D
 
 ## `/daily-report:dr_init`
 
-First run: ask workspace root, Obsidian vault (create if missing after confirm), optional default level; scan; confirm table; write config; mkdir daily/weekly/monthly.
+First run: ask one or more workspace roots, Obsidian vault (create if missing after confirm), optional default level; scan every root; confirm table; write config; mkdir daily/weekly/monthly.
 
-Re-run: `dr_scan.py --detect-new` and append only. Do not remove existing repos.
+Re-run: `dr_scan.py --config ~/.config/dailyreport/config.json --detect-new` and append only. Do not remove existing repos.
 
 ## `/daily-report:dr_status`
 
-Show workspace, vault, repos, recent weekly files.
+Show workspace roots, vault, repos, recent weekly files.
 
 ## Scripts
 

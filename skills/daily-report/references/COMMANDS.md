@@ -23,7 +23,7 @@
    - 已存在 → 追加模式（仅扫描新增仓库）
 
 2. **首次初始化时，交互式收集**：
-   - 工作区根目录路径（必填）
+   - 一个或多个工作区根目录路径（必填，可同时包含 Android 与 iOS 工程目录）
    - Obsidian vault 目录路径（必填）
    - 默认详细度（可选，默认 standard）
    - 在写入配置前必须校验 vault 路径存在；若不存在，先询问是否创建
@@ -32,8 +32,9 @@
    ```bash
    SKILL_DIR="<skill 安装路径>"
    python3 "$SKILL_DIR/scripts/dr_scan.py" --workspace "<工作区路径>"
+   python3 "$SKILL_DIR/scripts/dr_scan.py" --workspace "<Android 工作区>" --workspace "<iOS 工作区>"
    ```
-   追加模式使用 `--detect-new` 参数。
+   追加模式使用 `--config ~/.config/dailyreport/config.json --detect-new`，会扫描配置中的全部 `workspace_roots`。
 
 4. **展示扫描结果**：以表格展示发现的仓库及绑定的 Git 用户信息。用户确认后写入配置。
 
@@ -66,7 +67,7 @@
 ### 执行流程
 
 1. **加载配置**：读取 `config.json`，不存在则提示执行 `/daily-report:dr_init`
-   - 若 `repositories` 为空，则回退到基于 `workspace_root` 的动态仓库发现
+   - 若 `repositories` 为空，则回退到基于 `workspace_roots` 的动态仓库发现
 2. **调用分析脚本**（日报默认开启 diff）：
    ```bash
    python3 "$SKILL_DIR/scripts/dr_analyze.py" \
@@ -132,8 +133,10 @@
 ### 周报内容质量要求
 
 - 周报正文固定三节：`一、本周总结`、`二、本周任务完成情况`、`三、下周工作计划`。
+- 本周总结写几块工作及其结果，一段 3 到 5 句。结果句里点明本周是新增、优化还是修复。不要把任务表逐行缩写进总结，不要把表格里的分项、阈值、格式和边界情况再写一遍。禁止短句连排。
 - 标题格式：`{汇报人}汇报周期: YYYY年M月D日 — YYYY年M月D日`（明确本周起止日期）。
 - 任务完成情况使用表格罗列事项与状态：蓝色=进行中，绿色=已完成，红色=异常/风险；未完成须备注阻碍原因与预计完成时间。
+- 任务表每一行正文以 `新增`、`优化` 或 `修复` 起句，这些词直接写入正文，不加冒号。新增能力用新增，改进已有行为用优化，纠正缺陷用修复。
 - 周报正文以任务/功能为核心，不以仓库为核心。
 - 新发现仓库必须纳入本周期提交分析；`new_repos_detected` 只作为元信息保留。
 - 正文不得输出 commit hash、文件变更数、代码增删行、仓库活跃/沉默统计。
@@ -186,7 +189,7 @@
 
 1. **读取配置文件**
 2. **格式化展示**：
-   - 工作区根目录
+   - 全部工作区根目录
    - Obsidian vault 输出目录
    - 默认详细度
    - 已注册仓库列表（表格：名称、路径、Git 用户、注册时间）
@@ -209,7 +212,7 @@ SKILL_DIR="$(dirname "$(readlink -f ~/.agents/skills/daily-report/SKILL.md)" 2>/
 
 | 脚本 | 输入 | 输出 | 用途 |
 |------|------|------|------|
-| `dr_scan.py` | `--workspace` | JSON (stdout) | 仓库扫描 |
+| `dr_scan.py` | `--workspace`（可重复）或 `--config` | JSON (stdout) | 仓库扫描 |
 | `dr_analyze.py` | `--config --from --to [--diff]` | JSON (stdout) | Git 分析 |
 | `dr_render.py` | `--type --input [--output]` | Markdown | 模板渲染 |
 

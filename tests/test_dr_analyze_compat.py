@@ -122,9 +122,18 @@ class AnalyzeNewRepoCompatibilityTests(unittest.TestCase):
             "/tmp/old",
         )
 
+    def test_workspace_roots_include_multiple_directories(self):
+        self.assertEqual(
+            dr_analyze.config_workspace_roots({
+                "workspace_root": "/tmp/android",
+                "workspace_roots": ["/tmp/android", "/tmp/ios"],
+            }),
+            ["/tmp/android", "/tmp/ios"],
+        )
+
     def test_detect_new_repos_returns_repo_objects_for_legacy_config(self):
         with tempfile.TemporaryDirectory() as temp_dir:
-            with patch.object(dr_analyze, "scan_workspace_repos", return_value=[
+            with patch.object(dr_analyze, "scan_workspace_repos_in_roots", return_value=[
                 {"name": "known", "path": f"{temp_dir}/known", "group": ""},
                 {"name": "new-api", "path": f"{temp_dir}/new-api", "group": "backend"},
             ]):
@@ -134,6 +143,21 @@ class AnalyzeNewRepoCompatibilityTests(unittest.TestCase):
                 })
 
         self.assertEqual(repos, [{"name": "new-api", "path": f"{temp_dir}/new-api", "group": "backend"}])
+
+    def test_detect_new_repos_scans_all_workspace_roots(self):
+        with tempfile.TemporaryDirectory() as android_dir, tempfile.TemporaryDirectory() as ios_dir:
+            with patch.object(dr_analyze, "scan_workspace_repos_in_roots", return_value=[
+                {"name": "android-app", "path": f"{android_dir}/app", "group": "app", "workspace": android_dir},
+                {"name": "ios-app", "path": f"{ios_dir}/app", "group": "zhy", "workspace": ios_dir},
+            ]) as scan_mock:
+                repos = dr_analyze.detect_new_repos_in_workspace({
+                    "workspace_roots": [android_dir, ios_dir],
+                    "repositories": [{"name": "android-app", "path": f"{android_dir}/app"}],
+                })
+
+        scan_mock.assert_called_once()
+        self.assertEqual(scan_mock.call_args[0][0], [android_dir, ios_dir])
+        self.assertEqual([repo["name"] for repo in repos], ["ios-app"])
 
 
 class AnalyzeRepositorySelectionTests(unittest.TestCase):

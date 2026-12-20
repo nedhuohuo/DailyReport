@@ -11,7 +11,11 @@
 ```json
 {
   "version": 1,
-  "workspace_root": "/Users/username/Projects",
+  "workspace_root": "/Users/username/AndroidStudioProjects/artigence",
+  "workspace_roots": [
+    "/Users/username/AndroidStudioProjects/artigence",
+    "/Users/username/iosProjects/artigence"
+  ],
   "output": {
     "vault_dir": "/Users/username/ObsidianVault",
     "base_folder": "DailyReport",
@@ -48,7 +52,8 @@
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | `version` | number | Y | 配置格式版本号，当前为 1 |
-| `workspace_root` | string | Y | 工作区根目录绝对路径 |
+| `workspace_roots` | array | Y | 工作区根目录绝对路径列表，可同时包含 Android 与 iOS 工程目录 |
+| `workspace_root` | string | N | 兼容字段，等于 `workspace_roots` 的第一项 |
 | `output.vault_dir` | string | Y | Obsidian vault 根目录绝对路径 |
 | `output.base_folder` | string | Y | 报告根文件夹名（在 vault 内） |
 | `output.daily_folder` | string | Y | 日报子文件夹名 |
@@ -70,7 +75,8 @@
 ## 用户修改指南
 
 - `repositories[].git_user` 为只读字段，由 `/daily-report:dr_init` 扫描时自动填充
-- 如果 `repositories` 被清空，但 `workspace_root` 仍有效，`dr_analyze.py` 会自动扫描 `<workspace_root>/<repo>` 或 `<workspace_root>/<group>/<repo>` 结构中的 Git 仓库
+- 如果 `repositories` 被清空，但 `workspace_roots` 或 `workspace_root` 仍有效，`dr_analyze.py` 会扫描这些目录下的全部 Git 仓库，包括嵌在其他仓库里的仓库，深度不超过 `scan_settings.max_depth`
+- 新增工作区时，把路径追加到 `workspace_roots`，再执行 `dr_scan.py --config ~/.config/dailyreport/config.json --detect-new`，确认后把新仓库追加进 `repositories`
 - 动态发现模式会为返回结果补充 `group` 和 `git_user`，但不会自动写回 `registered_at`
 - 如需修改某仓库的 Git 用户信息，请先在对应仓库执行 `git config user.name "新名字"` 和 `git config user.email "新邮箱"`，然后重新执行 `/daily-report:dr_init` 扫描
 - `scan_settings` 中的配置可手动编辑，调整扫描和 diff 过滤行为

@@ -8,7 +8,7 @@ Canonical plugin command: `/daily-report:dr_status`
 
 This command will:
 1. Load config from ~/.config/dailyreport/config.json
-2. Display workspace root directory
+2. Display all workspace root directories
 3. Display output directory (Obsidian vault location)
 4. List all registered repositories with their Git user bindings
 5. Show default settings (detail level, language)

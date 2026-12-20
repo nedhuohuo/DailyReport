@@ -23,7 +23,9 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dr_common import (
-    discover_repos,
+    config_workspace_root,
+    config_workspace_roots,
+    discover_repos_in_workspaces,
     eprint,
     git_cmd,
     git_config_user,
@@ -31,6 +33,8 @@ from dr_common import (
     json_output,
     load_config,
     parse_date,
+    repo_group,
+    scan_git_repo_paths,
 )
 
 # diff 内容截断限制
@@ -402,52 +406,49 @@ def get_branch_activity(repo_path, author_email, date_from, date_to):
 
 
 
-def config_workspace_root(config):
-    return config.get("workspace_root") or config.get("workspace") or ""
-
-
 def scan_workspace_repos(workspace_root, skip_dirs=None, max_depth=5):
-    workspace = Path(workspace_root).expanduser().resolve()
+    """扫描工作区下的全部 Git 仓库，包含嵌套仓库。"""
+    return scan_workspace_repos_in_roots([workspace_root], skip_dirs, max_depth)
+
+
+def scan_workspace_repos_in_roots(workspace_roots, skip_dirs=None, max_depth=5):
+    """扫描多个工作区下的全部 Git 仓库，包含嵌套仓库。"""
     repos = []
-    skip_dirs = set(skip_dirs or [])
-
-    for dirpath, dirnames, _ in os.walk(workspace, topdown=True):
-        current = Path(dirpath)
-        depth = len(current.relative_to(workspace).parts)
-
-        if depth >= max_depth:
-            dirnames.clear()
+    seen_paths = set()
+    for workspace_root in workspace_roots or []:
+        if not workspace_root or not Path(workspace_root).expanduser().is_dir():
             continue
-
-        if is_git_repo(current):
-            group = ""
-            try:
-                relative = current.relative_to(workspace)
-                if len(relative.parts) > 1:
-                    group = relative.parts[0]
-            except ValueError:
-                group = ""
-            repos.append({"name": current.name, "path": str(current), "group": group})
-            dirnames.clear()
-            continue
-
-        dirnames[:] = [
-            d for d in dirnames if not d.startswith(".") and d not in skip_dirs
-        ]
-
+        resolved_root = str(Path(workspace_root).expanduser().resolve())
+        for current in scan_git_repo_paths(workspace_root, skip_dirs, max_depth):
+            resolved_path = str(current.resolve())
+            if resolved_path in seen_paths:
+                continue
+            seen_paths.add(resolved_path)
+            repos.append(
+                {
+                    "name": current.name,
+                    "path": str(current),
+                    "group": repo_group(current, workspace_root),
+                    "workspace": resolved_root,
+                }
+            )
     return repos
 
+
 def detect_new_repos_in_workspace(config):
-    """检测工作区中的新增仓库，兼容 workspace_root 和旧版 workspace 配置字段。"""
-    workspace_root = config_workspace_root(config)
-    if not workspace_root or not Path(workspace_root).is_dir():
+    """检测全部工作区中的新增仓库，兼容 workspace_roots、workspace_root 和旧版 workspace。"""
+    workspace_roots = [
+        root for root in config_workspace_roots(config)
+        if Path(root).expanduser().is_dir()
+    ]
+    if not workspace_roots:
         return []
 
     registered_paths = {r["path"] for r in config.get("repositories", [])}
     skip_dirs = set(config.get("scan_settings", {}).get("skip_dirs", []))
     max_depth = config.get("scan_settings", {}).get("max_depth", 5)
 
-    repos = scan_workspace_repos(workspace_root, skip_dirs, max_depth)
+    repos = scan_workspace_repos_in_roots(workspace_roots, skip_dirs, max_depth)
     return [repo for repo in repos if repo["path"] not in registered_paths]
 
 
@@ -547,14 +548,15 @@ def main():
 
     repositories = config.get("repositories", [])
     if not repositories:
-        workspace_root = config_workspace_root(config)
-        if not workspace_root:
-            eprint("错误: 未配置 workspace_root，请先执行 /daily-report:dr_init")
+        workspace_roots = config_workspace_roots(config)
+        if not workspace_roots:
+            eprint("错误: 未配置 workspace_root / workspace_roots，请先执行 /daily-report:dr_init")
             sys.exit(1)
         skip_dirs = config.get("scan_settings", {}).get("skip_dirs")
-        repositories = discover_repos(workspace_root, skip_dirs)
+        max_depth = config.get("scan_settings", {}).get("max_depth", 5)
+        repositories = discover_repos_in_workspaces(workspace_roots, skip_dirs, max_depth)
         if not repositories:
-            eprint(f"错误: 在 {workspace_root} 中未发现任何 Git 仓库")
+            eprint("错误: 在工作区中未发现任何 Git 仓库: " + ", ".join(workspace_roots))
             sys.exit(1)
 
     repositories, new_repos = analysis_repositories(config, repositories)
