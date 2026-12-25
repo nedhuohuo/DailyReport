@@ -120,30 +120,33 @@
 
 1. **加载配置**
 2. **计算周范围**：ISO 周一 ~ 周日（可用 `--week` / `--date`）
-3. **始终调用分析脚本**：
+3. **始终调用分析脚本**（自动按本地零点时区边界，仅扫描 `--branches --remotes`，排除 checkpoint 与 stash）：
    ```bash
    python3 "$SKILL_DIR/scripts/dr_analyze.py" \
      --config ~/.config/dailyreport/config.json \
      --from <monday> --to <sunday+1> --diff
    ```
-4. **AI 根据 diff 写正文**（事实提取 → 合并为任务主题）。不要把 `dr_render.py` 从 commit 推测出的占位正文当作成品。
-5. **写入** `<vault>/DailyReport/weekly/<YYYY>-W<WW>.md`，frontmatter `source: diff-analysis`
-6. **如需 HTML**：从 `templates/weekly.html` 复制锁定样式，只替换正文占位符。禁止改写 `<style>`。
+   若单仓库 `diff_content` 触发 50KB 截断上限，须补查被省略提交的 `--stat` 和关键文件，不能只凭 commit 标题补写。
+4. **AI 根据 diff 写正文**（事实提取 → 合并为任务主题，以最终净交付为准）。不要把 `dr_render.py` 从 commit 推测出的占位正文当作成品。
+5. **默认同时写入 Markdown 与锁定样式 HTML**：`<vault>/DailyReport/weekly/<YYYY>-W<WW>.md`（frontmatter `source: diff-analysis`）与同目录 `<YYYY>-W<WW>.html`（通过 `dr_render.py --html-output` 套用 `templates/weekly.html`，禁止改写锁定 `<style>`）。
 
 ### 周报内容质量要求
 
 - 周报正文固定三节：`一、本周总结`、`二、本周任务完成情况`、`三、下周工作计划`。
 - 本周总结写几块工作及其结果，一段 3 到 5 句。结果句里点明本周是新增、优化还是修复。不要把任务表逐行缩写进总结，不要把表格里的分项、阈值、格式和边界情况再写一遍。禁止短句连排。
 - 标题格式：`{汇报人}汇报周期: YYYY年M月D日 — YYYY年M月D日`（明确本周起止日期）。
-- 任务完成情况使用表格罗列事项与状态：蓝色=进行中，绿色=已完成，红色=异常/风险；未完成须备注阻碍原因与预计完成时间。
+- 任务完成情况使用表格罗列事项与状态：`<font color="blue">进行中</font>`、`✅ 已完成`（不用绿色）、`<font color="red">存在风险</font>`；代码完整默认标完成，明确半成品标进行中并先向用户确认阻碍原因与预计完成时间（禁止 AI 编造 ETA）。
 - 任务表每一行正文以 `新增`、`优化` 或 `修复` 起句，这些词直接写入正文，不加冒号。新增能力用新增，改进已有行为用优化，纠正缺陷用修复。
-- 周报正文以任务/功能为核心，不以仓库为核心。
+- 周报正文以任务/功能为核心，不以仓库为核心；Android 与 iOS 同周同一业务能力合并为一个任务。
+- 周内多轮修改或「先增后删」以最终净交付为准；已回退或仅存于 checkpoint 的提交不得按已完成写入。
 - 新发现仓库必须纳入本周期提交分析；`new_repos_detected` 只作为元信息保留。
-- 正文不得输出 commit hash、文件变更数、代码增删行、仓库活跃/沉默统计。
+- 正文不得输出 commit hash、文件变更数、代码增删行、仓库活跃/沉默统计，也不直接暴露内部类名、文件路径或接口 URL。
 - 无法确认需求名称时，任务标题留空，只在状态表中排列具体事项。
-- 多个相关 commit 必须聚合成少量功能主题，避免逐 commit 罗列。
+- 多个相关 commit 必须聚合成少量功能主题，避免逐 commit 罗列；每个任务表不超过 5 行。
+- 宿主 App 的依赖版本调整不单独建任务；仅在有独立支撑工作（文档、图标替换等）时才建 `任务N：其他`。
 - 面向用户的页面/模块不能被泛化合并掉；例如面试管理页面相关工作应独立归为 `面试管理页面建设与优化`。
-- 宿主产品名称使用固定映射：`zhb-AppShell` 为“挚护办”，`zhy-AppShell` 与 `zhy-ModuleMain` 为“挚护易”；禁止将 `zhy` 解释为“挚护医”。
+- 宿主产品名称使用固定映射：`zhb-AppShell` 为“挚护办”，`zhy-AppShell`、`zhy-ModuleMain` 与 `zhyi` 为“挚护易”；禁止将 `zhy` 解释为“挚护医”。
+- 下周工作计划保持为 2 到 4 条轻量保守草稿（供用户后续手动补充/改写），仅源自本周收尾或验收，禁止编造未确认排期或带入已排除/回退项。
 
 ### 周报生成复利流程
 
@@ -152,7 +155,7 @@
 1. 从 diff 路径和代码语义提取页面、接口、ViewModel、Repository、Model、Layout、Dialog、Adapter、资源等事实。
 2. 先保留详细任务点，不急于压缩。
 3. 再按业务需求/页面/能力合并同类项，输出为 `任务一/二/三`。
-4. 低价值工程杂项进入 `任务N：其他/支撑性调整`。
+4. 独立支撑工作（文档、图标替换等）进入 `任务N：其他`；纯附属依赖版本调整不建「其他」。
 5. 大业务块必须展开关键子任务（编号子节或表格行），并为每项填写状态。
 
 ### 数据来源标注
@@ -205,7 +208,7 @@
 ### 路径定位
 
 ```bash
-SKILL_DIR="$(dirname "$(readlink -f ~/.agents/skills/daily-report/SKILL.md)" 2>/dev/null || dirname "$(readlink ~/.agents/skills/daily-report/SKILL.md)")"
+SKILL_DIR="$(dirname "$(readlink -f ~/.agents/skills/daily-report/SKILL.md 2>/dev/null || readlink -f ~/.gemini/config/skills/daily-report/SKILL.md)")"
 ```
 
 ### 脚本接口
@@ -214,7 +217,7 @@ SKILL_DIR="$(dirname "$(readlink -f ~/.agents/skills/daily-report/SKILL.md)" 2>/
 |------|------|------|------|
 | `dr_scan.py` | `--workspace`（可重复）或 `--config` | JSON (stdout) | 仓库扫描 |
 | `dr_analyze.py` | `--config --from --to [--diff]` | JSON (stdout) | Git 分析 |
-| `dr_render.py` | `--type --input [--output]` | Markdown | 模板渲染 |
+| `dr_render.py` | `--type --input [--output] [--html-output]` | Markdown / HTML | 模板渲染 |
 
 - 所有脚本通过命令行参数接收输入
 - `dr_scan.py` 和 `dr_analyze.py` 正常输出为 JSON 格式到 stdout

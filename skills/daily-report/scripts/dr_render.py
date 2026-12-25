@@ -10,7 +10,9 @@ frontmatter and titles; it does not invent weekly tasks from commit messages.
 """
 
 import argparse
+import html
 import json
+import re
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -24,11 +26,13 @@ HOST_APP_DISPLAY_NAMES = {
     "zhb-AppShell": "挚护办",
     "zhy-AppShell": "挚护易",
     "zhy-ModuleMain": "挚护易",
+    "zhyi": "挚护易",
 }
 
 HOST_APP_INCORRECT_NAMES = {
     "zhy-AppShell": ("挚护医",),
     "zhy-ModuleMain": ("挚护医",),
+    "zhyi": ("挚护医",),
 }
 
 
@@ -714,6 +718,7 @@ def template_context(report_type, analysis, metadata, metrics):
         "new_repo_items": render_new_repo_items(analysis),
         "summary": metadata.get("summary") or default_summary(report_type, metrics),
         "source": source,
+        "week": week,
         "iso_year": iso_year,
         "iso_week": str(int(iso_week_text)),
         "date_from_mmdd": (date_range.get("from") or date_value)[5:],
@@ -725,6 +730,128 @@ def template_context(report_type, analysis, metadata, metrics):
         "active_days": metrics["active_days"],
     }
     return context
+
+
+ALLOWED_STATUS_FONT_RE = re.compile(r'<font\s+color="(blue|red)">(.*?)</font>', re.IGNORECASE)
+TABLE_SEPARATOR_RE = re.compile(r"^\|(?:\s*:?-{2,}:?\s*\|)+\s*$")
+TASK_TITLE_RE = re.compile(r"^\*\*([^*]+)\*\*$")
+WEEKLY_HTML_PLACEHOLDER_RE = re.compile(
+    r"\{(?:weekly_header|weekly_summary_html|weekly_task_sections_html|weekly_next_plan_items_html|week_id)\}"
+)
+
+
+def escape_status_html(cell_text):
+    """转义状态格文本，但保留模板约定的蓝色/红色 <font> 标签。"""
+    parts = []
+    last_end = 0
+    for match in ALLOWED_STATUS_FONT_RE.finditer(cell_text):
+        parts.append(html.escape(cell_text[last_end:match.start()]))
+        color = match.group(1).lower()
+        inner = html.escape(match.group(2))
+        parts.append(f'<font color="{color}">{inner}</font>')
+        last_end = match.end()
+    parts.append(html.escape(cell_text[last_end:]))
+    return "".join(parts)
+
+
+def parse_markdown_table_row(line):
+    """解析 Markdown 表格单行单元格，保留转义竖线 \\|。"""
+    stripped = line.strip()
+    if stripped.startswith("|"):
+        stripped = stripped[1:]
+    if stripped.endswith("|") and not stripped.endswith("\\|"):
+        stripped = stripped[:-1]
+    return [cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", stripped)]
+
+
+def render_summary_html(summary_md):
+    """将周报总结段落转为 HTML <p> 块。"""
+    paragraphs = [block.strip() for block in re.split(r"\n\s*\n", summary_md.strip()) if block.strip()]
+    return "\n".join(f"<p>{html.escape(p).replace(chr(10), '<br/>')}</p>" for p in paragraphs)
+
+
+def render_markdown_table_html(table_lines):
+    """将 Markdown 状态表转为锁定 HTML 结构的 <table>。"""
+    headers = parse_markdown_table_row(table_lines[0])
+    status_index = headers.index("状态") if "状态" in headers else -1
+    head_cells = "".join(f"<th>{html.escape(col)}</th>" for col in headers)
+    body_rows = []
+    for raw_line in table_lines[2:]:
+        cells = parse_markdown_table_row(raw_line)
+        rendered_cells = []
+        for idx, cell in enumerate(cells):
+            if idx == status_index:
+                rendered_cells.append(f'<td class="status">{escape_status_html(cell)}</td>')
+            else:
+                rendered_cells.append(f"<td>{html.escape(cell)}</td>")
+        body_rows.append(f"<tr>{''.join(rendered_cells)}</tr>")
+    return "\n".join(
+        [
+            f"<table><thead><tr>{head_cells}</tr></thead><tbody>",
+            *body_rows,
+            "</tbody></table>",
+        ]
+    )
+
+
+def render_tasks_html(tasks_md):
+    """将周报第二节 Markdown（任务标题、子标题、状态表）转为锁定 HTML 片段。"""
+    lines = tasks_md.splitlines()
+    blocks = []
+    idx = 0
+    while idx < len(lines):
+        stripped = lines[idx].strip()
+        if not stripped:
+            idx += 1
+            continue
+        if stripped.startswith("|") and idx + 1 < len(lines) and TABLE_SEPARATOR_RE.match(lines[idx + 1].strip()):
+            table_lines = [lines[idx], lines[idx + 1]]
+            idx += 2
+            while idx < len(lines) and lines[idx].strip().startswith("|"):
+                table_lines.append(lines[idx])
+                idx += 1
+            blocks.append(render_markdown_table_html(table_lines))
+            continue
+        title_match = TASK_TITLE_RE.match(stripped)
+        if title_match:
+            blocks.append(f'<p class="task-title"><strong>{html.escape(title_match.group(1))}</strong></p>')
+        elif re.match(r"^\d+\.\s+", stripped):
+            blocks.append(f'<p class="sub-title">{html.escape(stripped)}</p>')
+        else:
+            blocks.append(f"<p>{html.escape(stripped)}</p>")
+        idx += 1
+    return "\n".join(blocks)
+
+
+def render_plan_html(plan_md):
+    """将下周工作计划编号列表转为 HTML <li> 条目。"""
+    items = []
+    for raw_line in plan_md.splitlines():
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+        cleaned = re.sub(r"^\d+\.\s+", "", stripped)
+        items.append(f"<li>{html.escape(cleaned)}</li>")
+    return "\n".join(items)
+
+
+def render_weekly_html(analysis, metadata=None, template_dir=None):
+    """按锁定模板 templates/weekly.html 单次替换占位符，原样保留 <style> 块。"""
+    metadata = metadata or {}
+    metrics = collect_metrics(analysis)
+    context = template_context("weekly", analysis, metadata, metrics)
+    base_dir = Path(template_dir) if template_dir else TEMPLATE_DIR
+    template = (base_dir / "weekly.html").read_text(encoding="utf-8")
+    replacements = {
+        "{weekly_header}": html.escape(context["weekly_header"]),
+        "{weekly_summary_html}": render_summary_html(context["weekly_summary"]),
+        "{weekly_task_sections_html}": render_tasks_html(context["weekly_task_sections"]),
+        "{weekly_next_plan_items_html}": render_plan_html(context["weekly_next_plan_items"]),
+        "{week_id}": html.escape(context["week"]),
+    }
+    rendered = WEEKLY_HTML_PLACEHOLDER_RE.sub(lambda match: replacements[match.group(0)], template)
+    rendered = normalize_weekly_host_app_names(rendered, analysis)
+    return rendered.rstrip() + "\n"
 
 
 def render_report(report_type, analysis, metadata=None, template_dir=None):
@@ -742,6 +869,7 @@ def parse_args(argv=None):
     parser.add_argument("--type", choices=sorted(REPORT_TYPES), required=True, help="报告类型")
     parser.add_argument("--input", required=True, help="dr_analyze.py 输出的 JSON 文件")
     parser.add_argument("--output", default=None, help="Markdown 输出路径；未指定时输出到 stdout")
+    parser.add_argument("--html-output", default=None, help="周报锁定样式 HTML 输出路径（仅 --type weekly 生效）")
     parser.add_argument("--date", default=None, help="报告日期 YYYY-MM-DD")
     parser.add_argument("--week", default=None, help="周标签 YYYY-Www")
     parser.add_argument("--month", default=None, help="月标签 YYYY-MM")
@@ -753,7 +881,10 @@ def parse_args(argv=None):
     parser.add_argument("--reporter", default=None, help="周报汇报人姓名")
     parser.add_argument("--generated", default=None, help="生成时间 ISO 字符串")
     parser.add_argument("--template-dir", default=None, help="自定义模板目录")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.html_output and args.type != "weekly":
+        parser.error("--html-output 仅支持 --type weekly")
+    return args
 
 
 def main(argv=None):
@@ -779,6 +910,11 @@ def main(argv=None):
         output_path.write_text(markdown, encoding="utf-8")
     else:
         print(markdown, end="")
+    if args.html_output and args.type == "weekly":
+        html_content = render_weekly_html(analysis, metadata, args.template_dir)
+        html_path = Path(args.html_output)
+        html_path.parent.mkdir(parents=True, exist_ok=True)
+        html_path.write_text(html_content, encoding="utf-8")
     return 0
 
 

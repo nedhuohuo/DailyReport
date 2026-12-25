@@ -18,7 +18,7 @@
 
 - Python 3.11+
 - Git
-- AI 工具: Codex、Claude Code、Cursor、Qoder 中的任意一种
+- AI 工具: Codex、Claude Code、Cursor、Qoder、Antigravity 中的任意一种
 
 ## 支持矩阵
 
@@ -28,6 +28,7 @@
 | Cursor | symlink 到 `~/.cursor/skills/` | ✅ | ✅ |
 | Qoder | symlink 到 `~/.agents/skills/` | ✅ | ✅ |
 | Codex | symlink 到 `~/.agents/skills/` | ❌ | ✅ |
+| Antigravity | symlink 到 `~/.gemini/config/skills/` | ❌ | ✅ |
 
 ## 安装
 
@@ -82,6 +83,15 @@ ln -s ~/.codex/daily-report/skills/daily-report ~/.agents/skills/daily-report
 ```text
 生成今天的日报 / 生成本周周报 / 初始化 DailyReport
 ```
+
+### Antigravity
+
+```bash
+mkdir -p ~/.gemini/config/skills
+ln -s /path/to/DailyReport/skills/daily-report ~/.gemini/config/skills/daily-report
+```
+
+通过自然语言触发（如「整理本周周报」「生成本周周报」）。
 
 ## 使用方法
 
@@ -179,15 +189,15 @@ DailyReport/
   "scan_settings": {
     "max_depth": 5,
     "skip_dirs": ["node_modules", "vendor", "__pycache__", ".venv", "venv", "dist", "build", ".build", "Pods", ".gradle"],
-    "skip_diff_patterns": ["*.lock", "*-lock.json", "*.min.js", "*.min.css", "*.map", "dist/*", "build/*", ".next/*", "coverage/*", "__snapshots__/*"]
+    "skip_diff_patterns": ["*.lock", "*-lock.json", "*.min.js", "*.min.css", "*.map", "*.pbxproj", "*.podspec.json", "*.xcworkspacedata", "*.xcscheme", "Pods/*", "*/Pods/*", "dist/*", "build/*", ".next/*", "coverage/*", "__snapshots__/*"]
   }
 }
 ```
 
 说明：
 - 报告输出以 `skills/daily-report/templates/daily.md`、`weekly.md`、`monthly.md` 为模板
-- 周报 HTML 必须以 `skills/daily-report/templates/weekly.html` 为唯一样式源，原样复制 `<style>`，只替换正文
-- 周报始终基于 `dr_analyze.py --diff`，由 AI 写任务正文；`dr_render.py` 只填充 frontmatter/标题，正文必须由 AI 传入
+- 周报默认同时输出 Markdown 与锁定样式 HTML，可通过 `dr_render.py --type weekly --html-output` 基于 `skills/daily-report/templates/weekly.html` 自动生成（原样保留 `<style>`）
+- 周报始终基于 `dr_analyze.py --diff`，由 AI 写任务正文；`dr_render.py` 负责填充 frontmatter、标题与锁定 HTML 模板，正文必须由 AI 传入
 - 日报是可选独立产物，不参与周报生成
 - 月报只汇总已有周报
 - `repositories` 为空时，`dr_analyze.py` 会回退到基于 `workspace_roots` 的动态发现模式

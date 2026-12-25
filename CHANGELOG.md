@@ -9,11 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Support multiple workspace roots through `workspace_roots`, so one config can scan both Android and iOS project directories
+- Support locked-style weekly HTML rendering directly in `dr_render.py` via `--html-output`
+- Support `zhyi` (iOS) → `挚护易` canonical host name mapping and cross-platform task merging rules
+- Document Antigravity installation path (`~/.gemini/config/skills/daily-report`) and weekly rules for net-delivery reporting, truncated diff follow-up, done vs in-progress boundaries, de-jargonized prose, and lightweight next-week plan drafts
 
 ### Changed
 - `dr_scan.py --workspace` can be repeated; `--detect-new` scans every configured workspace root
 - `dr_analyze.py` discovers new repositories across all configured workspace roots
+- `dr_analyze.py` scans `--branches --remotes` with local-midnight timezone boundaries instead of `--all`, excluding checkpoints, stashes, and reset/dangling commits
+- `dr_analyze.py` and `dr_common.py` skip noisy iOS project/Pod files (`*.pbxproj`, `*.podspec.json`, `*.xcworkspacedata`, `*.xcscheme`, `Pods/*`) in default diff filters, and `pre_screen_repos` takes the newest mtime across `COMMIT_EDITMSG` and `logs/HEAD`
 - Weekly task rows must begin with `新增`, `优化`, or `修复` in the sentence body, without a colon
+- Unify weekly status color rules across all docs (`✅ 已完成` without green font) and default weekly generation to output both Markdown and locked HTML
 
 ## [1.0.0] - 2026-04-08
 

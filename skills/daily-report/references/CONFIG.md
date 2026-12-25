@@ -42,7 +42,7 @@
   "scan_settings": {
     "max_depth": 5,
     "skip_dirs": ["node_modules", "vendor", "__pycache__", ".venv", "venv", "dist", "build", ".build", "Pods", ".gradle"],
-    "skip_diff_patterns": ["*.lock", "*-lock.json", "*.min.js", "*.min.css", "*.map", "dist/*", "build/*", ".next/*", "coverage/*", "__snapshots__/*"]
+    "skip_diff_patterns": ["*.lock", "*-lock.json", "*.min.js", "*.min.css", "*.map", "*.pbxproj", "*.podspec.json", "*.xcworkspacedata", "*.xcscheme", "Pods/*", "*/Pods/*", "dist/*", "build/*", ".next/*", "coverage/*", "__snapshots__/*"]
   }
 }
 ```
@@ -54,11 +54,12 @@
 | `version` | number | Y | 配置格式版本号，当前为 1 |
 | `workspace_roots` | array | Y | 工作区根目录绝对路径列表，可同时包含 Android 与 iOS 工程目录 |
 | `workspace_root` | string | N | 兼容字段，等于 `workspace_roots` 的第一项 |
-| `output.vault_dir` | string | Y | Obsidian vault 根目录绝对路径 |
-| `output.base_folder` | string | Y | 报告根文件夹名（在 vault 内） |
-| `output.daily_folder` | string | Y | 日报子文件夹名 |
-| `output.weekly_folder` | string | Y | 周报子文件夹名 |
-| `output.monthly_folder` | string | Y | 月报子文件夹名 |
+| `output.vault_dir` | string | N | Obsidian vault 根目录绝对路径（与 `obsidian_vault` + `output.daily/weekly/monthly` 扁平写法二选一兼容） |
+| `obsidian_vault` | string | N | 扁平配置写法中的 Obsidian vault 路径，常与 `output.daily` / `output.weekly` / `output.monthly` 绝对路径配合使用 |
+| `output.base_folder` | string | N | 报告根文件夹名（使用 `vault_dir` 结构时生效） |
+| `output.daily_folder` | string | N | 日报子文件夹名（使用 `vault_dir` 结构时生效） |
+| `output.weekly_folder` | string | N | 周报子文件夹名（使用 `vault_dir` 结构时生效） |
+| `output.monthly_folder` | string | N | 月报子文件夹名（使用 `vault_dir` 结构时生效） |
 | `defaults.level` | string | N | 默认详细度：`brief` / `standard` / `detailed` |
 | `defaults.language` | string | N | 报告语言，默认 `zh-CN` |
 | `defaults.reporter_name` | string | N | 周报标题中的汇报人姓名；也可用 `dr_render.py --reporter` 覆盖 |

@@ -111,6 +111,77 @@ class AnalyzeAllRefsTests(unittest.TestCase):
         self.assertIn("feat(crm): add tracking", content)
         self.assertIn("tracking.kt", content)
 
+    def test_excludes_checkpoint_and_reset_commits_not_on_any_branch(self):
+        self._git("switch", "-c", "feature/abandoned")
+        (self.repo_path / "abandoned.swift").write_text("let discarded = true\n", encoding="utf-8")
+        self._git("add", "abandoned.swift")
+        self._commit("feat(ios): discarded component", "2026-07-15T10:00:00-0700")
+        discarded_sha = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=self.repo_path, text=True
+        ).strip()
+        # 模拟 Orca checkpoint 引用后将分支回退到 main
+        self._git("update-ref", "refs/orca/checkpoints/test/turn-1", discarded_sha)
+        self._git("reset", "--hard", "main")
+
+        commits = dr_analyze.get_commits(
+            self.repo_path,
+            "ned@example.com",
+            "2026-07-13",
+            "2026-07-20",
+        )
+        self.assertEqual([c["message"] for c in commits], ["feat(crm): add tracking"])
+
+    def test_monday_midnight_commit_is_not_dropped_by_time_of_day(self):
+        self._git("switch", "feature/tracking")
+        (self.repo_path / "early.kt").write_text("val early = 1\n", encoding="utf-8")
+        self._git("add", "early.kt")
+        early_ts = dr_analyze.git_time_boundary("2026-07-13").replace("T00:00:00", "T00:15:00")
+        self._commit("feat(early): monday morning commit", early_ts)
+        self._git("switch", "main")
+
+        commits = dr_analyze.get_commits(
+            self.repo_path,
+            "ned@example.com",
+            "2026-07-13",
+            "2026-07-20",
+        )
+        messages = [c["message"] for c in commits]
+        self.assertIn("feat(early): monday morning commit", messages)
+
+    def test_default_skip_patterns_exclude_ios_project_noise(self):
+        for noisy_file in [
+            "Example/Pods/Pods.xcodeproj/project.pbxproj",
+            "Example/Pods/Local Podspecs/Demo.podspec.json",
+            "Example/Pods/Target Support Files/Demo.xcconfig",
+            "Pods/Target Support Files/Demo.xcconfig",
+            "Demo.xcworkspace/contents.xcworkspacedata",
+            "Demo.xcscheme",
+        ]:
+            self.assertTrue(
+                dr_analyze.should_skip_diff_file(noisy_file, dr_analyze.DEFAULT_SKIP_DIFF_PATTERNS),
+                f"expected {noisy_file} to be skipped",
+            )
+        self.assertFalse(
+            dr_analyze.should_skip_diff_file("Classes/DemoView.swift", dr_analyze.DEFAULT_SKIP_DIFF_PATTERNS)
+        )
+
+    def test_pre_screen_uses_newest_mtime_between_editmsg_and_head_log(self):
+        git_dir = self.repo_path / ".git"
+        editmsg = git_dir / "COMMIT_EDITMSG"
+        head_log = git_dir / "logs" / "HEAD"
+        old_ts = dr_analyze.parse_date("2026-07-01").timestamp()
+        new_ts = dr_analyze.parse_date("2026-07-15").timestamp()
+        os.utime(editmsg, (old_ts, old_ts))
+        os.utime(head_log, (new_ts, new_ts))
+
+        active, skipped = dr_analyze.pre_screen_repos(
+            [{"name": "demo", "path": str(self.repo_path)}],
+            "2026-07-13",
+            "2026-07-20",
+        )
+        self.assertEqual([r["name"] for r in active], ["demo"])
+        self.assertEqual(skipped, [])
+
 
 if __name__ == "__main__":
     unittest.main()

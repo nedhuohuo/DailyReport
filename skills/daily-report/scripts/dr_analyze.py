@@ -49,6 +49,12 @@ DEFAULT_SKIP_DIFF_PATTERNS = [
     "*.min.css",
     "*.map",
     "*.svg",
+    "*.pbxproj",
+    "*.podspec.json",
+    "*.xcworkspacedata",
+    "*.xcscheme",
+    "Pods/*",
+    "*/Pods/*",
     "dist/*",
     "build/*",
     ".next/*",
@@ -57,6 +63,26 @@ DEFAULT_SKIP_DIFF_PATTERNS = [
     "*.pb.go",
     "*.generated.*",
 ]
+
+
+def git_time_boundary(date_str):
+    """将纯日期 YYYY-MM-DD 转为本地零点带时区 ISO 字符串，避免 Git 按当前时分截断或跨时区偏移。"""
+    text = str(date_str or "").strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        return parse_date(text).astimezone().isoformat()
+    return text
+
+
+def branch_ref_log_args(date_from, date_to, author_email):
+    """构建仅遍历本地与远端分支的 git log 参数，排除 checkpoint、stash 等非分支引用。"""
+    return [
+        "log",
+        "--branches",
+        "--remotes",
+        f"--after={git_time_boundary(date_from)}",
+        f"--before={git_time_boundary(date_to)}",
+        f"--author={author_email}",
+    ]
 
 
 def should_skip_diff_file(filepath, skip_patterns):
@@ -71,8 +97,8 @@ def pre_screen_repos(repos, date_from, date_to):
     """
     通过文件系统元数据快速预筛选有活动的仓库。
 
-    优先检查 .git/COMMIT_EDITMSG 的 mtime，缺失时回退到 .git/logs/HEAD。
-    如果检测时间早于目标日期范围的起始时间，判定为无活动。
+    取 .git/COMMIT_EDITMSG 与 .git/logs/HEAD 中较新的 mtime，
+    若检测时间早于目标日期范围起始时间，则判定为无活动。
     """
     from_ts = parse_date(date_from).timestamp()
     active = []
@@ -84,13 +110,16 @@ def pre_screen_repos(repos, date_from, date_to):
             skipped.append({"name": repo["name"], "reason": "path_not_found"})
             continue
 
-        # 检查 mtime
+        # 取 COMMIT_EDITMSG 与 logs/HEAD 中较新的 mtime，避免旧 COMMIT_EDITMSG 掩盖近期拉取或合并活动
         git_dir = repo_path / ".git"
         editmsg = git_dir / "COMMIT_EDITMSG"
-        latest_mtime = editmsg.stat().st_mtime if editmsg.exists() else 0
-        if latest_mtime == 0:
-            head_log = git_dir / "logs" / "HEAD"
-            latest_mtime = head_log.stat().st_mtime if head_log.exists() else 0
+        head_log = git_dir / "logs" / "HEAD"
+        mtimes = [
+            path.stat().st_mtime
+            for path in (editmsg, head_log)
+            if path.exists()
+        ]
+        latest_mtime = max(mtimes) if mtimes else 0
 
         if latest_mtime > 0 and latest_mtime < from_ts:
             skipped.append({"name": repo["name"], "reason": "no_recent_activity"})
@@ -102,18 +131,10 @@ def pre_screen_repos(repos, date_from, date_to):
 
 
 def verify_repo_activity(repo_path, author_email, date_from, date_to):
-    """精确验证仓库在指定时段是否有指定用户的提交"""
+    """精确验证仓库在指定时段是否有指定用户的分支提交"""
     result = git_cmd(
         repo_path,
-        [
-            "log",
-            "--all",
-            "--oneline",
-            f"--after={date_from}",
-            f"--before={date_to}",
-            f"--author={author_email}",
-            "-1",
-        ],
+        branch_ref_log_args(date_from, date_to, author_email) + ["--oneline", "-1"],
     )
     return result is not None and len(result) > 0
 
@@ -129,15 +150,8 @@ def get_commits(repo_path, author_email, date_from, date_to):
 
     raw = git_cmd(
         repo_path,
-        [
-            "log",
-            "--all",
-            f"--after={date_from}",
-            f"--before={date_to}",
-            f"--author={author_email}",
-            f"--format={format_str}",
-            "--no-merges",
-        ],
+        branch_ref_log_args(date_from, date_to, author_email)
+        + [f"--format={format_str}", "--no-merges"],
     )
 
     if not raw:
@@ -175,16 +189,8 @@ def get_diff_stats(repo_path, author_email, date_from, date_to):
     """
     raw = git_cmd(
         repo_path,
-        [
-            "log",
-            "--all",
-            f"--after={date_from}",
-            f"--before={date_to}",
-            f"--author={author_email}",
-            "--shortstat",
-            "--no-merges",
-            "--format=",
-        ],
+        branch_ref_log_args(date_from, date_to, author_email)
+        + ["--shortstat", "--no-merges", "--format="],
     )
 
     if not raw:
@@ -213,16 +219,8 @@ def get_diff_stats(repo_path, author_email, date_from, date_to):
     # 按文件类型分组统计
     numstat_raw = git_cmd(
         repo_path,
-        [
-            "log",
-            "--all",
-            f"--after={date_from}",
-            f"--before={date_to}",
-            f"--author={author_email}",
-            "--numstat",
-            "--no-merges",
-            "--format=",
-        ],
+        branch_ref_log_args(date_from, date_to, author_email)
+        + ["--numstat", "--no-merges", "--format="],
     )
 
     by_type = {}
@@ -262,15 +260,8 @@ def get_diff_content(repo_path, author_email, date_from, date_to, skip_patterns)
     # 获取提交哈希列表
     hashes_raw = git_cmd(
         repo_path,
-        [
-            "log",
-            "--all",
-            f"--after={date_from}",
-            f"--before={date_to}",
-            f"--author={author_email}",
-            "--format=%H",
-            "--no-merges",
-        ],
+        branch_ref_log_args(date_from, date_to, author_email)
+        + ["--format=%H", "--no-merges"],
     )
 
     if not hashes_raw:
@@ -360,8 +351,8 @@ def get_branch_activity(repo_path, author_email, date_from, date_to):
         repo_path,
         [
             "reflog",
-            f"--after={date_from}",
-            f"--before={date_to}",
+            f"--after={git_time_boundary(date_from)}",
+            f"--before={git_time_boundary(date_to)}",
             "--format=%gd|%gs",
         ],
     )

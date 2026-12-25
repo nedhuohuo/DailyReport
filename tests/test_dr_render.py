@@ -256,10 +256,74 @@ class ReportTemplateRenderingTests(unittest.TestCase):
         self.assertEqual(dr_render.host_app_display_name("zhb-AppShell"), "挚护办")
         self.assertEqual(dr_render.host_app_display_name("zhy-AppShell"), "挚护易")
         self.assertEqual(dr_render.host_app_display_name("zhy-ModuleMain"), "挚护易")
+        self.assertEqual(dr_render.host_app_display_name("zhyi"), "挚护易")
         self.assertIn("  - zhy-AppShell", markdown)
         self.assertIn("同步挚护易宿主版本", markdown)
         self.assertIn("回归挚护易相关页面。", markdown)
         self.assertNotIn("挚护医", markdown)
+
+    def test_weekly_html_renders_locked_style_tables_and_escapes_content(self):
+        analysis = {
+            "date_range": {"from": "2026-12-21", "to": "2026-12-28"},
+            "active_repos": [
+                {
+                    "name": "zhyi",
+                    "git_user": {"name": "nedhuo", "email": "nedhuo@163.com"},
+                    "commits": [{"hash": "1662024", "message": "feat: update pod"}],
+                    "diff_stats": {"files_changed": 1, "insertions": 1, "deletions": 1},
+                }
+            ],
+            "skipped_repos": [],
+            "new_repos_detected": [],
+        }
+        tasks_md = (
+            "**任务一：工牌录音播控**\n\n"
+            "1. 播放控制\n\n"
+            "| 事项 | 状态 |\n"
+            "|------|------|\n"
+            "| 新增挚护医 <script>x</script> A \\| B 暂停与续播 | ✅ 已完成 |\n"
+            "| 优化状态联动 | <font color=\"blue\">进行中</font>（等待联调） |"
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            input_path = Path(temp_dir) / "analysis.json"
+            md_path = Path(temp_dir) / "2026-W52.md"
+            html_path = Path(temp_dir) / "2026-W52.html"
+            input_path.write_text(json.dumps(analysis), encoding="utf-8")
+
+            exit_code = dr_render.main(
+                [
+                    "--type", "weekly",
+                    "--input", str(input_path),
+                    "--output", str(md_path),
+                    "--html-output", str(html_path),
+                    "--date", "2026-12-21",
+                    "--week", "2026-W52",
+                    "--source", "diff-analysis",
+                    "--reporter", "nedhuo",
+                    "--summary", "本周聚焦挚护医工牌录音播控，占位符 {week_id} 保持原样。",
+                    "--tasks", tasks_md,
+                    "--plan", "1. 验收挚护医录音播控。",
+                    "--generated", "2026-12-25T14:00:00",
+                ]
+            )
+
+            self.assertEqual(exit_code, 0)
+            html_text = html_path.read_text(encoding="utf-8")
+            template_text = (dr_render.TEMPLATE_DIR / "weekly.html").read_text(encoding="utf-8")
+            self.assertEqual(
+                html_text.split("<style>", 1)[1].split("</style>", 1)[0],
+                template_text.split("<style>", 1)[1].split("</style>", 1)[0],
+            )
+            self.assertIn("<h1>nedhuo汇报周期: 2026年12月21日 — 2026年12月27日</h1>", html_text)
+            self.assertIn("占位符 {week_id} 保持原样。", html_text)
+            self.assertIn('<p class="task-title"><strong>任务一：工牌录音播控</strong></p>', html_text)
+            self.assertIn('<p class="sub-title">1. 播放控制</p>', html_text)
+            self.assertIn("新增挚护易 &lt;script&gt;x&lt;/script&gt; A | B 暂停与续播", html_text)
+            self.assertIn('<td class="status">✅ 已完成</td>', html_text)
+            self.assertIn('<td class="status"><font color="blue">进行中</font>（等待联调）</td>', html_text)
+            self.assertIn("由 DailyReport 周报生成 · 2026-W52", html_text)
+            self.assertIn("挚护易", html_text)
+            self.assertNotIn("挚护医", html_text)
 
     def test_cli_writes_rendered_markdown_to_output_file(self):
         with tempfile.TemporaryDirectory() as temp_dir:
